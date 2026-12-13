@@ -109,7 +109,7 @@ public partial class MainWindow
                 scene=frame.Decode();
                 if(scene!=null)scene=pages.Accept(scene,Now);
                 if(scene is {Ready:false})scene=null; // user requested a screenshot, not a partial log
-                image=FrameData.Jpeg(frame.Preview(Mask.IsChecked==true));
+                image=FrameData.Jpeg(GameImage(frame));
                 if(scene!=null) nav.Observe(scene);
             }else{
                 if(!following || nav.Current==null || lastGood==0 || missing>0 || Now-lastGood>15)

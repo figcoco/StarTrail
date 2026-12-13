@@ -24,12 +24,27 @@ record VoiceSettings(Timbre? Selected=null,string Piper="",List<Timbre>? Extras=
 // Scale this app's samples only. WaveOut device volume could affect other applications.
 sealed class AppVolume(ISampleProvider source,Func<int> readVolume):ISampleProvider
 {
+    internal const int MaxPercent=300;
     public WaveFormat WaveFormat=>source.WaveFormat;
     public int Read(float[] buffer,int offset,int count)
     {
         int n=source.Read(buffer,offset,count);
-        float scale=Math.Clamp(readVolume(),0,100)/100f;
-        if(scale!=1f)for(int i=offset;i<offset+n;i++)buffer[i]*=scale;
+        float scale=Math.Clamp(readVolume(),0,MaxPercent)/100f;
+        if(scale==1)return n;
+        if(scale<1){
+            for(int i=offset;i<offset+n;i++)buffer[i]*=scale;
+            return n;
+        }
+        // Linear boost for quiet speech. Bend peaks smoothly toward full scale
+        // instead of hard-clipping loud syllables during conversion to 16-bit PCM.
+        const float knee=.85f;
+        float bend=(scale-1)/((1-knee)*(scale-knee));
+        for(int i=offset;i<offset+n;i++){
+            float sample=buffer[i]*scale;
+            float excess=MathF.Abs(sample)-knee;
+            if(excess>0)sample=MathF.CopySign(MathF.Min(1f,knee+excess/(1+bend*excess)),sample);
+            buffer[i]=sample;
+        }
         return n;
     }
 }
@@ -44,7 +59,7 @@ sealed class VoiceRack
     public VoiceSettings Settings {get=>settings;private set=>settings=value;}
     internal bool Muted=>Settings.PlaybackVolume<=0;
     internal void SetLevels(int input,int output,bool autoLevel)=>Settings=Settings with{
-        InputGain=Math.Clamp(input,0,300),PlaybackVolume=Math.Clamp(output,0,100),AutoLevel=autoLevel};
+        InputGain=Math.Clamp(input,0,300),PlaybackVolume=Math.Clamp(output,0,AppVolume.MaxPercent),AutoLevel=autoLevel};
     public string? Warning {get;private set;}
     public bool Busy=>playing!=null;
     public readonly List<Timbre> Builtin=[];

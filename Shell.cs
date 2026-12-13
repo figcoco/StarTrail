@@ -24,6 +24,9 @@ public partial class MainWindow
     {
         setting=true;Mode.SelectedIndex=General?0:1;setting=false;
         ModeNote.Text=Ui.T(General?"Ctrl + Alt + V  说话\nCtrl + Alt + G  看画面\nCtrl + Alt + H  隐藏字幕":"Ctrl + Alt + V  说话\nCtrl + Alt + G  看图规划\nCtrl + Alt + R  按状态规划");
+        Mask.Visibility=VisibleIf(!General);
+        CaptureNote.Text=General?Ui.T("通用游戏保留所选窗口的完整画面，包括左下角。可用「本地预览」检查截图内容。"):
+            Ui.T("仅截取选定窗口。遮挡范围为左下角宽 36%、高 30%，其他区域仍可能包含个人信息。");
         FrameLabel.Text="";
         Go(General?"chat":"route");
         Say(General?Ui.T("选好窗口后可按需看图，也可以直接聊天。"):Ui.T("先连接插件，再开始本地跟随。看图模式可独立使用。"));

@@ -166,8 +166,8 @@
      <Border x:Name="OverlayPage" Style="{StaticResource Panel}" Padding="26" Visibility="Collapsed">
       <StackPanel>
        <TextBlock FontSize="16" FontWeight="Bold" Text="{loc:Tr '游戏画面'}" Margin="0,0,0,18"/>
-        <CheckBox x:Name="Mask" IsChecked="True" VerticalAlignment="Center" Content="{loc:Tr '看图时遮挡左下角聊天区'}" Click="MaskClick"/>
-       <TextBlock Style="{StaticResource Label}" TextWrapping="Wrap" Text="{loc:Tr '仅截取选定窗口。遮挡范围为左下角宽 36%、高 30%，其他区域仍可能包含个人信息。'}"/>
+       <CheckBox x:Name="Mask" IsChecked="True" VerticalAlignment="Center" Content="{loc:Tr '看图时遮挡左下角聊天区'}" Click="MaskClick"/>
+       <TextBlock x:Name="CaptureNote" Style="{StaticResource Label}" TextWrapping="Wrap"/>
        <Border Background="#344D5C" Height="1" Margin="0,18,0,24"/>
        <TextBlock FontSize="16" FontWeight="Bold" Text="{loc:Tr '悬浮向导'}" Margin="0,0,0,18"/>
        <CheckBox x:Name="Locked" Content="{loc:Tr '鼠标穿透'}" IsChecked="True" Click="LockClick"/>

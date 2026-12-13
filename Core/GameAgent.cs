@@ -60,7 +60,7 @@ static class GameAgent
     {
         var defs=new List<object>();
         if(active.State)defs.Add(Definition(State,"只读所选魔兽窗口左下角插件：区域、坐标、等级、战斗与可见任务。只返回文字。"));
-        if(active.Image)defs.Add(Definition(Image,"只截取玩家选定的窗口当前画面一次，按玩家设置遮住左下聊天区。"));
+        if(active.Image)defs.Add(Definition(Image,"只截取玩家选定的窗口当前画面一次。"));
         if(active.Lookups>0)defs.AddRange(WowQuery.Definitions);
         if(active.Web)defs.Add(WebSearch.Definition);
         string rules=root.instructions+(active.General?"":"\n"+WowModule.Policy)+

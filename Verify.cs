@@ -448,6 +448,10 @@ static partial class Verify
         var saved=JsonSerializer.Deserialize<VoiceSettings>(JsonSerializer.Serialize(rack.Settings))!;
         Pass(saved is {InputGain:175,PlaybackVolume:37,AutoLevel:false}&&panel.GainLabel.Text=="175%"&&panel.VolumeLabel.Text=="37%",
             "level controls round-trip without a microphone");
+        panel.Volume.Value=300;
+        var boosted=JsonSerializer.Deserialize<VoiceSettings>(JsonSerializer.Serialize(rack.Settings))!;
+        Pass(panel.Volume.Maximum==AppVolume.MaxPercent&&panel.VolumeLabel.Text=="300%"&&
+             boosted is {PlaybackVolume:300,InputGain:175,AutoLevel:false},"300% playback round-trips independently of mic gain");
         panel.Volume.Value=0;
         Pass(rack.Muted&&await rack.Speak("静音")==null&&(await rack.Speak("试听",preview:true))?.Contains("静音")==true,
             "muted speech skips synthesis including cloud preview");
@@ -469,7 +473,8 @@ static partial class Verify
         Pass(Adjust(50,false).SequenceEqual(new short[]{500,-1000,6000,-6000})&&
             Adjust(300,false).SequenceEqual(new short[]{3000,-6000,32767,-32768})&&Adjust(100,true)[2]==20000,
             "PCM mic gain, saturating limits, optional normalization");
-        using var source=new RawSourceWaveStream(new MemoryStream([0,64,0,64,0,64]),new WaveFormat(16000,16,1));
+        short[] samples=[16384,16384,16384,4096,4096,-4096,16384,-16384,32767,-32768,4096];
+        using var source=new RawSourceWaveStream(new MemoryStream(MemoryMarshal.AsBytes(samples.AsSpan()).ToArray()),new WaveFormat(16000,16,1));
         int volume=100;
         var playback=new AppVolume(source.ToSampleProvider(),()=>volume).ToWaveProvider16();
         int ReadAt(int v){
@@ -480,6 +485,11 @@ static partial class Verify
         }
         Pass(ReadAt(100) is 16383 or 16384&&ReadAt(25) is 4095 or 4096&&ReadAt(0)==0,
             "one live playback stream follows per-buffer app volume");
+        Pass(ReadAt(200) is 8191 or 8192&&ReadAt(300) is 12287 or 12288&&ReadAt(300) is -12287 or -12288,
+            "quiet PCM samples receive 2x and 3x playback gain without changing polarity");
+        int positive=ReadAt(300),negative=ReadAt(300),peak=ReadAt(300),trough=ReadAt(300);
+        Pass(positive>28000&&negative== -positive&&peak>positive&&trough<negative&&ReadAt(400) is 12287 or 12288,
+            "300% playback soft-limits loud peaks without flattening, wrapping or exceeding the gain limit");
     }
     static async Task PreviewTests(MainWindow parent)
     {
@@ -785,6 +795,38 @@ static partial class Verify
         Pass(!ear.Listening&&!string.IsNullOrEmpty(transcript),"async dictation from test WAV (no microphone)");
         Pass(LocalEar.Normalize("去哪里生机")=="去哪里升级"&&LocalEar.Normalize("充满生机")=="充满生机","contextual homophone repair");
     }
+    static void CheckCaptureModes(MainWindow main)
+    {
+        // Bright pixels across the entire area previously blacked out by the WoW mask.
+        var frame=new FrameData(Enumerable.Repeat((byte)210,320*180*4).ToArray(),320,180);
+        bool BrightCorner(BitmapSource source){
+            var pixel=new byte[4];
+            source.CopyPixels(new Int32Rect(24,160,1,1),pixel,4,0);
+            return pixel[0]>180&&pixel[1]>180&&pixel[2]>180;
+        }
+        main.Mode.SelectedIndex=1;
+        main.Mask.IsChecked=true;
+        Pass(!BrightCorner(main.GameImage(frame)),"WoW keeps the lower-left mask");
+        main.Mode.SelectedIndex=0;
+        var image=main.GameImage(frame);
+        byte[] preview=new byte[frame.Pixels.Length];
+        image.CopyPixels(preview,frame.Width*4,0);
+        Pass(main.General&&main.Mask.Visibility==Visibility.Collapsed&&preview.SequenceEqual(frame.Pixels),
+            "Any game preview keeps all pixels even with a saved WoW mask");
+        var jpeg=FrameData.Jpeg(image);
+        using var data=new MemoryStream(Convert.FromBase64String(jpeg[(jpeg.IndexOf(',')+1)..]));
+        var decoded=BitmapFrame.Create(data,BitmapCreateOptions.None,BitmapCacheOption.OnLoad);
+        Pass(decoded.PixelWidth==frame.Width&&decoded.PixelHeight==frame.Height&&BrightCorner(decoded),
+            "Any game screenshot JPEG retains lower-left content");
+        main.Mode.SelectedIndex=1;
+        Pass(main.Mask.Visibility==Visibility.Visible&&main.Mask.IsChecked==true&&!BrightCorner(main.GameImage(frame)),
+            "switching back restores the enabled WoW mask");
+        main.Mask.IsChecked=false;
+        main.Mode.SelectedIndex=0;
+        main.Mode.SelectedIndex=1;
+        Pass(main.Mask.IsChecked==false&&BrightCorner(main.GameImage(frame)),"disabled WoW mask survives switching too");
+        main.Mask.IsChecked=true;
+    }
     static void RenderShell(MainWindow main,string suffix)
     {
         main.Mode.SelectedIndex=0;
@@ -866,6 +908,7 @@ static partial class Verify
         Pass(Lens.Read(new byte[94*40*4],94,40)==null,"undersized crop rejected");
         await CompanionTests(window,independent.Decode()!);
         RenderShell(window,"");
+        CheckCaptureModes(window);
         await GeneralTests();
         await AgentTests(independent);
         await CloudAudioTests();

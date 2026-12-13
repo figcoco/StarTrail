@@ -25,6 +25,9 @@ public partial class MainWindow:Window
     CompanionPanel? companion;
     IGameModule module=GameModules.Wow;
     internal bool General=>!module.TracksQuests;
+    // Keep the saved WoW preference intact when capturing other games.
+    bool MaskChat=>!General&&Mask.IsChecked==true;
+    internal BitmapSource GameImage(FrameData frame)=>frame.Preview(MaskChat);
     internal Connections Connection {get;private set;}=Connections.Empty;
     bool Connected=>ai?.External!=null||account?.Connected==true;
     readonly bool verification;
@@ -323,12 +326,11 @@ public partial class MainWindow:Window
             if(!Allowed())return Fail(Ui.T("所选窗口或权限已变化，丢弃本帧。"));
             string time=DateTime.Now.ToString("HH:mm:ss");
             if(image){
-                bool mask=Mask.IsChecked==true;
-                string jpeg=FrameData.Jpeg(frame.Preview(mask));
+                string jpeg=FrameData.Jpeg(GameImage(frame));
                 ct.ThrowIfCancellationRequested();
                 if(!Allowed())return Fail(Ui.T("窗口已切换，未发送截图。"));
-                companion?.TraceTool(Ui.Pick($"看图 · {time} · 仅所选窗口 · ",$"Vision · {time} · Selected window · ")+(mask?Ui.T("左下角已遮挡"):Ui.T("未遮挡聊天区")));
-                return new($"游戏窗口截图，采集于 {time}。"+(mask?"左下角聊天区域已遮挡。":""),jpeg);
+                companion?.TraceTool(Ui.Pick($"看图 · {time} · 仅所选窗口 · ",$"Vision · {time} · Selected window · ")+(MaskChat?Ui.T("左下角已遮挡"):Ui.T("完整窗口")));
+                return new($"游戏窗口截图，采集于 {time}。"+(MaskChat?"左下角聊天区域已遮挡。":""),jpeg);
             }
             var frameState=frame.Decode();
             if(frameState!=null&&following)frameState=pages.Accept(frameState,Now);
@@ -440,7 +442,7 @@ public partial class MainWindow:Window
             var parsed=General?null:frame.Decode();
             var dialog=new Window{Owner=this,Title=Ui.T("仅本机预览  /  ")+(General?Ui.T("游戏画面"):parsed?.Summary??Ui.T("未识别到数据条")),Width=900,Height=570,
                 WindowStartupLocation=WindowStartupLocation.CenterOwner,Background=Brushes.Black,
-                Content=new Image{Source=frame.Preview(Mask.IsChecked==true),Stretch=Stretch.Uniform}};
+                Content=new Image{Source=GameImage(frame),Stretch=Stretch.Uniform}};
             dialog.ShowDialog();
         } catch(Exception ex){Say(Error(ex),true);}
     }

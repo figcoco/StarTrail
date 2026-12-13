@@ -4,14 +4,14 @@
 
 A Windows game companion. **Any game** supports on-demand screenshots of a selected window, web search, text and voice chat, and saved preferences. **WoW: Infinite** adds leveling guidance, quest tracking, event banter and a game database for the Chinese 魔兽世界：无限 client. StarTrail offers advice, not game inputs.
 
-## Download v2.0.0 · Windows x64
+## Download v2.0.1 · Windows x64
 
 | Edition | Which one should I use? |
 | --- | --- |
-| **[Download Portable ZIP](https://github.com/figcoco/StarTrail/releases/download/v2.0.0/StarTrail-2.0.0-Portable-win-x64.zip)** (recommended, ~500 MiB) | Best for a first install or a new PC. Includes the .NET runtime, SenseVoice Mandarin dictation and local MeloTTS and Kokoro voices |
-| [Download Lite ZIP](https://github.com/figcoco/StarTrail/releases/download/v2.0.0/StarTrail-2.0.0-win-x64.zip) (~16 MiB) | Requires the [.NET 9 Desktop Runtime x64](https://dotnet.microsoft.com/download/dotnet/9.0). Uses Windows Chinese speech components instead of bundled speech models |
+| **[Download Portable ZIP](https://github.com/figcoco/StarTrail/releases/download/v2.0.1/StarTrail-2.0.1-Portable-win-x64.zip)** (recommended, ~500 MiB) | Best for a first install or a new PC. Includes the .NET runtime, SenseVoice Mandarin dictation and local MeloTTS and Kokoro voices |
+| [Download Lite ZIP](https://github.com/figcoco/StarTrail/releases/download/v2.0.1/StarTrail-2.0.1-win-x64.zip) (~16 MiB) | Requires the [.NET 9 Desktop Runtime x64](https://dotnet.microsoft.com/download/dotnet/9.0). Uses Windows Chinese speech components instead of bundled speech models |
 
-Both editions include the game add-on. **Extract the entire ZIP**, then launch `StarTrail.exe`. Existing StarTrailState 1.2.1 installations still work. [Release notes and SHA-256 checksums](https://github.com/figcoco/StarTrail/releases/tag/v2.0.0)
+Both editions include the game add-on. **Extract the entire ZIP**, then launch `StarTrail.exe`. Existing StarTrailState 1.2.1 installations still work. [Release notes and SHA-256 checksums](https://github.com/figcoco/StarTrail/releases/tag/v2.0.1)
 
 **Upgrading from 1.x?** Close the old app and extract this release manually into a new folder. Existing settings, sign-ins and memories stay with the same Windows account. From 2.0, go to **Settings → Language & updates** for English or Chinese and startup checks. When GitHub has a newer stable release, choose **Update & restart** to download the same edition, verify its size, SHA-256 and version, and launch from a new sibling folder. The old folder stays in place; point your shortcuts to the new one.
 
@@ -20,9 +20,9 @@ Both editions include the game add-on. **Extract the entire ZIP**, then launch `
 ## Getting started
 
 1. Open **Settings → Models & accounts** at the bottom left. Sign in with ChatGPT or choose an API provider and enter a base URL, model ID and key. Enable images only for models that accept them. Test the connection, then **Save and use**. Model APIs, search and cloud speech are billed separately from ChatGPT.
-2. Go back to **Any game**. Select the game window manually and preview it locally to check the mask. No plug-in or periodic capture is needed. Text chat and web search also work without a selected window.
+2. Go back to **Any game**. Select the game window manually and use Preview to see the full window, including the lower-left corner. No plug-in or periodic capture is needed. Text chat and web search also work without a selected window.
 3. Type or click Talk. Try “What can you see on my screen?” or “Search for a beginner guide for this version.” **Tools & search** lets you disable either tool and switch from public Exa MCP to Tavily or Brave with your own search key.
-4. In **Voice & microphone**, select a mic, test dictation, change gain, playback volume and voice. Conversation defaults to **6 turns**, counting the initial utterance. Enter **1–999** and press Enter or leave the field, or enable **Unlimited turns**. Turning it off restores the previous number. Stop, silence timeout, recognition failure or switching away from both the game and StarTrail still ends the conversation. Typing never opens the mic. The bundled speech setup is optimized for Mandarin.
+4. In **Voice & microphone**, select a mic, test dictation and choose a voice. Mic gain and playback are independently adjustable from **0–300%**. 100% is the original level. Conversation defaults to **6 turns**, counting the initial utterance. Enter **1–999** and press Enter or leave the field, or enable **Unlimited turns**. Turning it off restores the previous number. Stop, silence timeout, recognition failure or switching away from both the game and StarTrail still ends the conversation. Typing never opens the mic. The bundled speech setup is optimized for Mandarin.
 5. Use **Memory** to manage notes and character aliases. Changing game mode clears the current conversation, not saved notes.
 
 ![Voice settings and adjustable conversation limit](docs/images/voice-en.png)
@@ -90,6 +90,6 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\release.ps1 -Verify -Pytho
 
 ## Data and source layout
 
-- Your selected model receives the question, recent context, enabled relevant memories and tool results. Each tool round can add a model request. Limit: one screenshot and one web search per user turn. Only the selected window is captured. The default mask covers 36% of its width and 30% of its height at the lower left; other areas may still contain personal data. Manual WoW screenshot planning is separate from chat permissions.
+- Your selected model receives the question, recent context, enabled relevant memories and tool results. Each tool round can add a model request. Limit: one screenshot and one web search per user turn. Only the selected window is captured. Any game keeps the entire window visible. Only WoW masks the lower-left 36% of the width and 30% of the height by default. Preview the window to check for personal information. Manual WoW screenshot planning is separate from chat permissions.
 - Search services receive model-generated keywords. WoW database calls include game queries such as item names and classes. Mic audio stays local. Cloud speech receives text to read. Accounts, keys, voice settings and memories use Windows current-user DPAPI under `%LOCALAPPDATA%\StarTrail`. Configure them again on another computer.
 - [Core](Core/GameModule.cs) · [Tool loop](Core/GameAgent.cs) · [WoW module](Modules/WoW) · [API, search & updates](Infrastructure) · [Desktop entry](Windows.cs) · [Localization](en.json) · [Dependencies](NOTICE.txt) · [Licenses](Licenses)
