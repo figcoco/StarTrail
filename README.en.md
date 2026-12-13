@@ -4,6 +4,15 @@
 
 A Windows desktop companion for **魔兽世界：无限**, the Chinese WoW Forever client. A small Lua add-on displays a color strip containing your level, position and quest progress. StarTrail decodes it locally and can suggest a route, look up items and discuss talent choices. It displays advice, not game inputs.
 
+## Download v1.6.1 · Windows x64
+
+| Edition | Which one should I use? |
+| --- | --- |
+| **[Download Portable ZIP](https://github.com/figcoco/StarTrail/releases/download/v1.6.1/StarTrail-1.6.1-Portable-win-x64.zip)** (recommended, ~500 MiB) | Best for a first install or a new PC. Includes the .NET runtime, SenseVoice Mandarin dictation and local MeloTTS and Kokoro voices |
+| [Download Lite ZIP](https://github.com/figcoco/StarTrail/releases/download/v1.6.1/StarTrail-1.6.1-win-x64.zip) (~16 MiB) | Requires the [.NET 9 Desktop Runtime x64](https://dotnet.microsoft.com/download/dotnet/9.0). Uses Windows Chinese speech components instead of bundled speech models |
+
+Both editions include the game add-on. **Extract the entire ZIP**, then launch `StarTrail.exe`. Existing StarTrailState 1.2.1 installations still work. [Release notes and SHA-256 checksums](https://github.com/figcoco/StarTrail/releases/tag/v1.6.1)
+
 ![StarTrail dashboard showing a sample Westfall route](docs/images/dashboard-en.png)
 
 ## First run

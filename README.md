@@ -4,6 +4,15 @@
 
 《魔兽世界：无限》的 Windows 桌面向导。游戏插件把等级、坐标和任务进度显示成一小条彩色像素，星径在本机解码，按需规划接下来的任务。你也可以开麦问一件装备的出处，或让星径结合等级、职业和玩法推荐天赋。**只显示建议，不代替玩家操作游戏。**
 
+## 下载 v1.6.1 · Windows x64
+
+| 选择版本 | 适合谁 |
+| --- | --- |
+| **[下载完整便携版 ZIP](https://github.com/figcoco/StarTrail/releases/download/v1.6.1/StarTrail-1.6.1-Portable-win-x64.zip)**（推荐，约 500 MiB） | 首次使用或换电脑。内置 .NET 运行时、SenseVoice 中文听写和 MeloTTS、Kokoro 本机语音 |
+| [下载轻量版 ZIP](https://github.com/figcoco/StarTrail/releases/download/v1.6.1/StarTrail-1.6.1-win-x64.zip)（约 16 MiB） | 已安装 [.NET 9 桌面运行时 x64](https://dotnet.microsoft.com/download/dotnet/9.0)。使用 Windows 中文语音组件，不含离线语音模型包 |
+
+两个版本都包含游戏插件。下载后**完整解压**，打开 `StarTrail.exe`。已有 1.2.1 版状态插件可继续使用。[更新说明与 SHA-256 校验值](https://github.com/figcoco/StarTrail/releases/tag/v1.6.1)
+
 ![星径主面板：西部荒野三步演示路线](docs/images/dashboard.png)
 
 ## 先试一下
