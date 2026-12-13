@@ -14,10 +14,11 @@ record VoiceSettings(Timbre? Selected=null,string Piper="",List<Timbre>? Extras=
     bool ReadChat=true,bool Proactive=true,bool Shortcut=true,string InputName="",
     bool Continue=true,bool Improvise=true,bool PreferWindows=false,bool AllowState=true,bool AllowImage=true,bool CloudChatOnly=false,
     bool MeloDefaultApplied=false,bool AllowDatabase=true,
-    int InputGain=100,int PlaybackVolume=100,bool AutoLevel=true,int RoundLimit=6,bool Unlimited=false,bool AllowWeb=true)
+    int InputGain=100,int PlaybackVolume=100,bool AutoLevel=true,int RoundLimit=6,bool Unlimited=false,bool AllowWeb=true,bool AutoStopListening=true)
 {
     [System.Text.Json.Serialization.JsonIgnore]
     public int Turns=>!Continue?1:Unlimited?int.MaxValue:Math.Clamp(RoundLimit,1,999);
+    public bool KeepWaiting(int turns)=>turns>0&&Continue&&!AutoStopListening;
     public static int Remaining(int turns)=>turns==int.MaxValue?turns:Math.Max(0,turns-1);
 }
 

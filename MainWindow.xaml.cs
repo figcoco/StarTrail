@@ -110,8 +110,8 @@ public partial class MainWindow:Window
         }
         timer.Stop();
         var confirm=MessageBox.Show(this,Ui.Pick(
-            "切换到 English 将重开面板并清除本轮对话。已保存的记忆和设置会保留。\nReopen in English and clear this chat?",
-            "Switching to Simplified Chinese reopens the panel and clears this chat. Saved notes and settings are kept.\n切换至简体中文？"),
+            "切换语言将重开面板。对话历史、记忆和设置会保留，临时对话将结束。\nReopen in English? Temporary chats will end.",
+            "Switching to Simplified Chinese reopens the panel. Saved chats, notes and settings stay. Temporary chats end.\n切换至简体中文？"),
             "简体中文 / English",MessageBoxButton.OKCancel,MessageBoxImage.Question);
         timer.Start();
         if(confirm!=MessageBoxResult.OK||op!=null||reading||companion?.Engaged==true||rack.Busy)return;
@@ -349,6 +349,7 @@ public partial class MainWindow:Window
         var access=ToolAccess.ForTurn(rack.Settings,selected.Vision,automatic,message,General,rack.Settings.AllowWeb);
         Scene? live=automatic?FreshScene:null;
         var payload=module.Conversation(selected,"",General?"":Goal.Text,memories,recent,message,live,live!=null?nav.Display().Head:"");
+        if(companion?.Library is {} library)payload=library.Persona.Apply(payload);
         (string Text,int? Tokens)? reply=null;
         chatRequest=true;
         try{

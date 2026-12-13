@@ -1,0 +1,51 @@
+<UserControl x:Class="StarTrail.PersonaGroup" xmlns:loc="clr-namespace:StarTrail"
+ xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ Foreground="{StaticResource Ink}" FontFamily="Microsoft YaHei UI" Margin="0,0,0,4">
+ <UserControl.Resources>
+  <Style x:Key="Flat" TargetType="Button">
+   <Setter Property="Height" Value="32"/>
+   <Setter Property="Background" Value="Transparent"/>
+   <Setter Property="Foreground" Value="{StaticResource Ink}"/>
+   <Setter Property="Cursor" Value="Hand"/>
+   <Setter Property="Padding" Value="0"/>
+   <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
+    <Border x:Name="box" Background="{TemplateBinding Background}" CornerRadius="7" Padding="{TemplateBinding Padding}">
+     <ContentPresenter VerticalAlignment="Center"/>
+    </Border>
+    <ControlTemplate.Triggers>
+     <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="box" Property="Background" Value="#304358"/></Trigger>
+     <Trigger Property="IsPressed" Value="True"><Setter TargetName="box" Property="Opacity" Value=".72"/></Trigger>
+     <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="box" Property="Background" Value="#304358"/></Trigger>
+    </ControlTemplate.Triggers>
+   </ControlTemplate></Setter.Value></Setter>
+  </Style>
+  <Style x:Key="Icon" TargetType="Button" BasedOn="{StaticResource Flat}">
+   <Setter Property="Width" Value="29"/>
+   <Setter Property="Height" Value="29"/>
+  </Style>
+ </UserControl.Resources>
+ <StackPanel>
+  <Border x:Name="Header" CornerRadius="8" Padding="1,1,3,1">
+   <DockPanel>
+    <Button DockPanel.Dock="Right" x:Name="Compose" Style="{StaticResource Icon}" ToolTip="{loc:Tr '新建对话'}" AutomationProperties.Name="{loc:Tr '新建对话'}">
+     <Path HorizontalAlignment="Center" Stroke="{StaticResource Mint}" StrokeLineJoin="Round" StrokeThickness="1.35"
+           Data="M9,2 H4 Q1,2 1,5 V13 Q1,16 4,16 H12 Q15,16 15,13 V9 M6,11 L7,7.5 13.5,1 Q14.6,0 16,1.4 Q17.2,2.6 16,3.8 L9.5,10 Z"/>
+    </Button>
+    <Button DockPanel.Dock="Right" x:Name="Manage" Style="{StaticResource Icon}">
+     <TextBlock Text="•••" HorizontalAlignment="Center" FontSize="10" Foreground="{StaticResource Muted}"/>
+    </Button>
+    <Button Style="{StaticResource Icon}" Width="23" x:Name="Toggle" ToolTip="{loc:Tr '展开或收起'}" AutomationProperties.Name="{loc:Tr '展开或收起'}">
+     <Path x:Name="Chevron" HorizontalAlignment="Center" Stroke="{StaticResource Muted}" StrokeThickness="1.4" StrokeLineJoin="Round" Data="M1,0 L5,4 1,8"/>
+    </Button>
+    <Button Style="{StaticResource Flat}" x:Name="Pick">
+     <DockPanel>
+      <Path x:Name="Folder" VerticalAlignment="Center" Margin="2,0,10,0" StrokeThickness="1.3" StrokeLineJoin="Round" Stroke="{StaticResource Muted}"
+            Data="M1,12 V3 Q1,1 3,1 H7 L9,3 H15 Q17,3 17,5 V12 Q17,14 15,14 H3 Q1,14 1,12 Z"/>
+      <TextBlock x:Name="Label" TextTrimming="CharacterEllipsis" FontSize="13.5" FontWeight="SemiBold"/>
+     </DockPanel>
+    </Button>
+   </DockPanel>
+  </Border>
+  <StackPanel x:Name="ThreadRows"/>
+ </StackPanel>
+</UserControl>

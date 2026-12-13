@@ -169,13 +169,17 @@ static partial class Verify
         Pass(nav.Deviation!=null,"changed roster requests new plan");
         return frame;
     }
-    static MicBuffer SimulateMic(byte[] wave,float gain=1f,bool background=false)
+    static MicBuffer SimulateMic(byte[] wave,float gain=1f,bool background=false,bool longWait=false)
     {
         using var pcm=new WaveFileReader(new MemoryStream(wave,false));
         var resampled=new WdlResamplingSampleProvider(pcm.ToSampleProvider(),16000);
         var format=new SampleToWaveProvider16(new VolumeSampleProvider(resampled){Volume=gain});
         var chunk=new byte[1600];
-        var recorded=new MicBuffer();
+        var recorded=new MicBuffer(longWait);
+        if(longWait){
+            for(int i=0;i<1200&&!recorded.Finished;i++)recorded.Push(chunk);
+            Pass(!recorded.Finished&&!recorded.Started,"60 seconds of silence neither submits nor times out in hold mode");
+        }
         int clock=0;
         var noise=new Random(78);
         void Push(int n){
@@ -757,8 +761,8 @@ static partial class Verify
             var pack=VoiceRack.ReadFolder(path);
             Pass(pack.Count==2&&pack.ContainsKey("quest")&&pack.ContainsKey("level"),"multi-format folder mapping ignores unrelated files");
         }
-        foreach(var f in Directory.EnumerateFiles(path))File.Delete(f);
-        Directory.Delete(path);
+        if(Path.GetDirectoryName(path)!=Path.GetFullPath("obj"))throw new InvalidDataException();
+        Directory.Delete(path,true); // Includes the account's test-only Conversations index.
         Reject(()=>VoiceRack.Local(@"\\otherhost\sample.wav",".wav"),"reject remote cue path");
         File.AppendAllText("obj/verify.log","Windows voices: "+string.Join(", ",rack.Builtin.Select(t=>t.Name))+"\n");
         if(rack.Builtin.Count==0)return;
@@ -782,6 +786,9 @@ static partial class Verify
         }
         var ear=new LocalEar();
         var result=new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var waiting=SimulateMic(wav,longWait:true);
+        using var delayedClip=waiting.Wave();
+        Pass(waiting.Finished&&waiting.Started&&delayedClip.Length<16*32000,"delayed speech ends on pause with bounded audio");
         using var utterance=SimulateMic(wav);
         Pass(utterance.Started&&utterance.Finished&&utterance.Highest>0,"microphone simulation: 16kHz frames -> meter -> end of voice");
         if(!ear.Installed&&LocalEar.MandarinRecognizer==null){
@@ -830,23 +837,23 @@ static partial class Verify
     static void RenderShell(MainWindow main,string suffix)
     {
         main.Mode.SelectedIndex=0;
-        main.Games.ItemsSource=new[]{"Demo  ·  Minecraft"};
-        main.Games.SelectedIndex=0;
         var panel=(CompanionPanel)main.PanelHost.Content;
+        DemoLibrary(main,panel,suffix);
         panel.Chat.Children.Clear();
         panel.Line(Ui.T("你"),Ui.Pick("帮我查一下，生存模式要做一个最小的下界传送门，需要哪些材料？","Look up the materials for the smallest Nether portal in survival mode."));
         panel.TraceTool(Ui.T("联网搜索")+" · Minecraft Wiki  /  Nether Portal");
         panel.Reference("https://minecraft.wiki/w/Nether_portal","Nether portal — Minecraft Wiki");
-        panel.Line(Ui.T("星径"),Ui.Pick("准备 10 块黑曜石和打火石。外框宽 4 格、高 5 格，四个角可以空着，最后对着框内底部点火。","Bring 10 obsidian blocks and flint and steel. Make a frame 4 blocks wide and 5 tall, skip the corners, then light the inside at the bottom."));
+        panel.Line(panel.Library!.Persona.Name,Ui.Pick("准备 10 块黑曜石和打火石。外框宽 4 格、高 5 格，四个角可以空着，最后对着框内底部点火。","Bring 10 obsidian blocks and flint and steel. Make a frame 4 blocks wide and 5 tall, skip the corners, then light the inside at the bottom."));
         panel.AccountLabel.Text="Demo  /  Web search";
         main.LiveState.Text=Ui.T("游戏已就绪");
-        Render(main.Board,1032,696,"companion"+suffix);
+        Render(main.Board,1096,696,"companion"+suffix);
         panel.HintText(Ui.T("麦克风已关闭。"));
         Pass(main.General&&main.RoutePage.Visibility==Visibility.Collapsed&&panel.AllowDatabase.Visibility==Visibility.Collapsed&&panel.AllowState.Visibility==Visibility.Collapsed,"general mode hides game-specific tools "+suffix);
-        main.Go("voice");Render(main.Board,1032,696,"voice"+suffix);
-        main.Go("tools");Render(main.Board,1032,696,"tools"+suffix);
-        main.Go("model");main.Providers.SelectedIndex=1;Render(main.Board,1032,696,"model"+suffix);
-        main.Go("about");Render(main.Board,1032,696,"about"+suffix);
+        main.Go("voice");Render(main.Board,1096,696,"voice"+suffix);
+        main.Go("memory");Render(main.Board,1096,696,"history"+suffix);
+        main.Go("tools");Render(main.Board,1096,696,"tools"+suffix);
+        main.Go("model");main.Providers.SelectedIndex=1;Render(main.Board,1096,696,"model"+suffix);
+        main.Go("about");Render(main.Board,1096,696,"about"+suffix);
         main.Mode.SelectedIndex=1;
     }
     public static async Task Run()
@@ -854,13 +861,14 @@ static partial class Verify
         Directory.CreateDirectory("obj");
         File.WriteAllText("obj/verify.log","");
         Icon();
+        CheckHistories();
         var window=new MainWindow(true);
         await LevelTests(window);
         await PreviewTests(window);
         await SpeechTimingTests(window);
-        Render(window.Board,1032,696,"welcome");
+        Render(window.Board,1096,696,"welcome");
         window.ForVerification();
-        Render(window.Board,1032,696,"dashboard");
+        Render(window.Board,1096,696,"dashboard");
         var hud=new Overlay();
         hud.Bind(MainWindow.Example,"演示数据  ·  不消耗额度");
         hud.Card.Measure(new Size(366,double.PositiveInfinity));
@@ -870,7 +878,7 @@ static partial class Verify
         try{
             var english=new MainWindow(true);
             english.ForVerification();
-            Render(english.Board,1032,696,"dashboard-en");
+            Render(english.Board,1096,696,"dashboard-en");
             var voices=new VoiceRack(true);
             var englishChat=new CompanionPanel(english,voices);
             englishChat.Attach("offline",new MemoryBook("english",Path.GetFullPath("obj/memory-en-"+Guid.NewGuid().ToString("N"))));

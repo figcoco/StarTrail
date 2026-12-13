@@ -27,10 +27,17 @@ static partial class Verify
         Toggle(panel.Unlimited,true);
         var saved=JsonSerializer.Deserialize<VoiceSettings>(JsonSerializer.Serialize(rack.Settings))!;
         Pass(!panel.Rounds.IsEnabled&&saved.Turns==int.MaxValue&&VoiceSettings.Remaining(saved.Turns)==saved.Turns,"unlimited survives reload without countdown");
+        Pass(old.AutoStopListening&&!saved.KeepWaiting(saved.Turns),"existing and unlimited sessions retain idle timeout by default");
+        Toggle(panel.AutoStopListening,false);
+        saved=JsonSerializer.Deserialize<VoiceSettings>(JsonSerializer.Serialize(rack.Settings))!;
+        Pass(saved.KeepWaiting(saved.Turns)&&!saved.KeepWaiting(-1),"persistent idle wait enabled except in mic tests");
         Toggle(panel.ContinueTalk,false);
+        Pass(!panel.AutoStopListening.IsEnabled&&!rack.Settings.KeepWaiting(1),"single shot still times out");
         Pass(rack.Settings.Turns==1&&!panel.Unlimited.IsEnabled&&!panel.Engaged,"disabling continuation wins over unlimited");
         Toggle(panel.ContinueTalk,true);Toggle(panel.Unlimited,false);
         Pass(rack.Settings.Turns==12&&panel.Rounds.IsEnabled,"unlimited preserves last finite setting");
+        Pass(rack.Settings.KeepWaiting(12),"finite turn limits and idle wait are independent");
+        Toggle(panel.AutoStopListening,true);
         panel.Rounds.Text="1";panel.CommitRounds();
         Pass(rack.Settings.Turns==1&&VoiceSettings.Remaining(1)==0,"one turn ends without reopening microphone");
         panel.ShowPage("chat");

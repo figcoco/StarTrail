@@ -24,6 +24,8 @@ public partial class MainWindow
     {
         setting=true;Mode.SelectedIndex=General?0:1;setting=false;
         ModeNote.Text=Ui.T(General?"Ctrl + Alt + V  说话\nCtrl + Alt + G  看画面\nCtrl + Alt + H  隐藏字幕":"Ctrl + Alt + V  说话\nCtrl + Alt + G  看图规划\nCtrl + Alt + R  按状态规划");
+        Tabs.Columns=General?1:2;
+        ModeNote.Text=ModeNote.Text.Replace("\n","      ");
         Mask.Visibility=VisibleIf(!General);
         CaptureNote.Text=General?Ui.T("通用游戏保留所选窗口的完整画面，包括左下角。可用「本地预览」检查截图内容。"):
             Ui.T("仅截取选定窗口。遮挡范围为左下角宽 36%、高 30%，其他区域仍可能包含个人信息。");
@@ -41,7 +43,7 @@ public partial class MainWindow
         following=false;
         module=Mode.SelectedIndex==0?GameModules.General:GameModules.Wow;
         setting=true;Games.ItemsSource=null;setting=false;
-        Reset();companion?.ResetChat();SyncMode();
+        Reset();companion?.Draft.Clear();companion?.ResetChat();SyncMode();
         pendingFollow=!General&&opts.FollowOnStart;
         if(!verification){
             if(General&&hotR){UnregisterHotKey(Hwnd,3);hotR=false;}
@@ -67,7 +69,8 @@ public partial class MainWindow
         MainNav.Visibility=VisibleIf(!settings);
         SettingsNav.Visibility=VisibleIf(settings);
         Settings.Content=settings?Ui.T("←  返回游戏"):Ui.T("设置");
-        foreach(var button in MainNav.Children.OfType<Button>().Concat(SettingsNav.Children.OfType<Button>())){
+        ModeNote.Visibility=VisibleIf(!settings);
+        foreach(var button in Tabs.Children.OfType<Button>().Concat(SettingsNav.Children.OfType<Button>())){
             if(button.Tag is not string key)continue;
             button.Visibility=VisibleIf(!General||key is not ("route" or "guide"));
             if(key==next){

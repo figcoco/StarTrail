@@ -34,8 +34,10 @@ sealed class MicBuffer:IDisposable
     bool heard,endpoint;
     int firstVoice;
     public bool SpeechGate=>vad!=null;
-    public MicBuffer()
+    readonly bool keepWaiting;
+    public MicBuffer(bool keepWaiting=false)
     {
+        this.keepWaiting=keepWaiting;
         string file=Path.Combine(AppContext.BaseDirectory,"silero_vad.onnx");
         if(!File.Exists(file))return;
         try{
@@ -58,12 +60,19 @@ sealed class MicBuffer:IDisposable
     public int Level {get;private set;}
     public int Highest {get;private set;}
     public bool Started=>SpeechGate?heard:active>=Rate/8;
-    public bool Finished=>count>=samples.Length||(!Started&&count>=Rate*7)||(Started&&(SpeechGate?endpoint:quiet>=Rate*11/10));
+    public bool Finished=>count>=samples.Length||(!Started&&!keepWaiting&&count>=Rate*7)||(Started&&(SpeechGate?endpoint:quiet>=Rate*11/10));
     public string? Problem=>count==0?Ui.T("没有收到音频数据，请换一个输入设备。"):
         peak<=4?Ui.T("麦克风没有信号，请检查硬件静音键或切换设备。"):
         !Started?Ui.T("收到了背景音，但没检测到清晰人声。请靠近麦克风或切换设备。"):null;
     public void Push(ReadOnlySpan<byte> pcm,int inputGain=100)
     {
+        // Roll only the idle pre-roll. Keep the VAD and noise estimate warm across wraps.
+        if(keepWaiting&&!Started&&count>=Rate*2){
+            const int preRoll=Rate*3/4;
+            Array.Copy(samples,count-preRoll,samples,0,preRoll);
+            count=preRoll;quiet=Math.Min(quiet,preRoll);peak=0;
+            for(int i=0;i<count;i++)peak=Math.Max(peak,Math.Abs((int)samples[i]));
+        }
         var source=MemoryMarshal.Cast<byte,short>(pcm);
         int size=Math.Min(samples.Length-count,source.Length);
         if(size<=0)return;

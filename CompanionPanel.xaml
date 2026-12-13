@@ -5,13 +5,17 @@
    <Grid>
     <Grid.RowDefinitions><RowDefinition Height="32"/><RowDefinition/><RowDefinition Height="54"/><RowDefinition Height="46"/><RowDefinition Height="26"/></Grid.RowDefinitions>
     <DockPanel>
-     <TextBlock Foreground="{StaticResource Gold}" FontSize="15" FontWeight="Bold" Text="{loc:Tr '营火旁'}"/>
-       <Button Click="ClearChat" DockPanel.Dock="Right" Height="26" FontSize="12" Content="{loc:Tr '清除本次对话'}"/>
-    <TextBlock x:Name="AccountLabel" HorizontalAlignment="Right" Margin="0,0,12,0" Style="{StaticResource Small}"/>
-      </DockPanel>
-      <ScrollViewer x:Name="Scroll" Grid.Row="1" VerticalScrollBarVisibility="Auto" Margin="0,10,0,6" CanContentScroll="False">
-       <StackPanel x:Name="Chat"/>
-      </ScrollViewer>
+     <Button Click="DeleteThread" DockPanel.Dock="Right" x:Name="DeleteChat" Height="27" FontSize="12" Margin="6,0,0,0" Content="{loc:Tr '删除对话'}"/>
+     <Button Click="RenameThread" DockPanel.Dock="Right" x:Name="RenameChat" Height="27" FontSize="12" Content="{loc:Tr '重命名'}"/>
+     <TextBlock x:Name="AccountLabel" DockPanel.Dock="Right" Margin="10,0,12,0" MaxWidth="145" TextTrimming="CharacterEllipsis" Style="{StaticResource Small}"/>
+     <TextBlock x:Name="ThreadTitle" TextTrimming="CharacterEllipsis" Foreground="{StaticResource Gold}" FontSize="15" FontWeight="Bold" Text="{loc:Tr '新对话'}"/>
+    </DockPanel>
+    <ScrollViewer x:Name="Scroll" Grid.Row="1" VerticalScrollBarVisibility="Auto" Margin="0,10,0,6" CanContentScroll="False">
+     <StackPanel>
+      <Button x:Name="Earlier" Click="EarlierClick" Visibility="Collapsed" Content="{loc:Tr '加载更早的消息'}" Height="26" FontSize="12" HorizontalAlignment="Center"/>
+      <StackPanel x:Name="Chat"/>
+     </StackPanel>
+    </ScrollViewer>
       <DockPanel Grid.Row="2">
        <Button DockPanel.Dock="Right" Click="SendClick" Margin="8,0,0,0" x:Name="Send" Height="38" Content="{loc:Tr '发送'}"/>
        <TextBox x:Name="Draft" Style="{StaticResource Entry}" Height="38" MaxLength="300" KeyDown="InputKey" ToolTip="{loc:Tr '输入聊天内容，按 Enter 发送。'}"/>
@@ -32,14 +36,15 @@
      <Border Style="{StaticResource Panel}" Padding="20,16">
       <StackPanel>
        <DockPanel>
-       <CheckBox x:Name="ContinueTalk" Content="{loc:Tr '连续对话'}"  VerticalAlignment="Center" Click="ContinueChanged" ToolTip="{loc:Tr '说一句后自动等你接话。建议佩戴耳机；静音超时、切出或按停止即关麦。'}"/>
+       <CheckBox x:Name="ContinueTalk" Content="{loc:Tr '连续对话'}"  VerticalAlignment="Center" Click="ContinueChanged" ToolTip="{loc:Tr '回答后自动等你接话，建议佩戴耳机。'}"/>
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
          <TextBlock Style="{StaticResource Small}" Text="{loc:Tr '每次最多（轮）'}"/>
-         <TextBox x:Name="Rounds" Style="{StaticResource Entry}" AutomationProperties.Name="{loc:Tr '每次最多（轮）'}" Width="74" Margin="12,0,24,0" TextAlignment="Center" MaxLength="32" LostFocus="RoundsLostFocus" KeyDown="RoundsKey"/>
+         <TextBox x:Name="Rounds" Style="{StaticResource Entry}" AutomationProperties.Name="{loc:Tr '每次最多（轮）'}" Width="74" Margin="12,0,24,0" TextAlignment="Center" MaxLength="32" ToolTip="{loc:Tr '输入 1–999，按回车或移开焦点保存。'}" LostFocus="RoundsLostFocus" KeyDown="RoundsKey"/>
          <CheckBox x:Name="Unlimited" Content="{loc:Tr '不限轮数'}" Click="ContinueChanged"/>
         </StackPanel>
        </DockPanel>
-       <TextBlock Style="{StaticResource Small}" Margin="0,10,0,0" TextWrapping="Wrap" Text="{loc:Tr '输入 1–999，按回车或移开焦点保存。静音超时、切出或按停止仍会关麦。'}"/>
+       <CheckBox x:Name="AutoStopListening" Margin="0,10,0,0" Content="{loc:Tr '静音 7 秒后自动停止监听'}" Click="ContinueChanged"/>
+       <TextBlock Style="{StaticResource Small}" Margin="0,8,0,0" TextWrapping="Wrap" Text="{loc:Tr '关闭后，静音时会在本机等你开口。搭配「不限轮数」可一直聊。按停止或切到其他应用会关麦。'}"/>
       </StackPanel>
      </Border>
      <Border Style="{StaticResource Panel}" Padding="20,16" Margin="0,12">
@@ -106,15 +111,23 @@
    </ScrollViewer>
    <TextBlock Grid.Row="1" Text="{Binding Text, ElementName=Hint}" Foreground="{StaticResource Mint}" TextTrimming="CharacterEllipsis" FontSize="13"/>
   </Grid>
-  <Border x:Name="MemoryPage" Visibility="Collapsed" Style="{StaticResource Panel}" Padding="22">
+  <DockPanel x:Name="MemoryPage" Visibility="Collapsed">
+   <Border DockPanel.Dock="Top" Style="{StaticResource Panel}" Padding="22,16" Margin="0,0,0,12">
+    <StackPanel>
+     <CheckBox x:Name="HistoryEnabled" Content="{loc:Tr '自动保存并恢复对话'}" Click="HistoryChanged"/>
+     <TextBlock x:Name="HistoryHelp" Style="{StaticResource Small}" Margin="0,10,0,0" TextWrapping="Wrap" LineHeight="20"/>
+    </StackPanel>
+   </Border>
+   <TextBlock DockPanel.Dock="Bottom" Text="{Binding Text, ElementName=Hint}" Foreground="{StaticResource Mint}" Margin="0,10,0,0" TextTrimming="CharacterEllipsis"/>
+   <Border Style="{StaticResource Panel}" Padding="22">
       <Grid>
        <Grid.RowDefinitions><RowDefinition Height="23"/><RowDefinition Height="46"/><RowDefinition/><RowDefinition Height="39"/><RowDefinition Height="27"/></Grid.RowDefinitions>
        <DockPanel>
-        <TextBlock FontSize="15" FontWeight="Bold" Text="{loc:Tr '长期记忆'}"/>
-        <CheckBox x:Name="Remember" Content="{loc:Tr '启用'}" Click="MemoryChanged" HorizontalAlignment="Right"/>
+        <CheckBox x:Name="Remember" Content="{loc:Tr '启用'}" Click="MemoryChanged" DockPanel.Dock="Right"/>
+        <TextBlock FontSize="15" FontWeight="Bold" x:Name="PinHeading" TextTrimming="CharacterEllipsis" Text="{loc:Tr '固定记忆'}"/>
        </DockPanel>
        <DockPanel Grid.Row="1">
-        <Button Click="NewRole" Height="31" FontSize="12" DockPanel.Dock="Right" Margin="6,0,0,0" Content="{loc:Tr '新角色'}"/>
+        <Button Click="NewRole" Height="31" FontSize="12" DockPanel.Dock="Right" Margin="6,0,0,0" Content="{loc:Tr '新建笔记本'}"/>
         <ComboBox x:Name="Roles" Height="31" SelectionChanged="RoleChanged"/>
        </DockPanel>
        <ListBox x:Name="Notes" Grid.Row="2" Background="#0E1C2A" BorderBrush="#304359" Foreground="{StaticResource Ink}" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
@@ -128,11 +141,12 @@
        <DockPanel Grid.Row="3" Margin="0,5,0,0">
         <Button Click="AddNote" Height="28" FontSize="12" Content="{loc:Tr '添加'}"/>
         <Button Click="DeleteNote" Height="28" FontSize="12" Margin="6,0" Content="{loc:Tr '删除选中'}"/>
-        <Button Click="Forget" Height="28" FontSize="12" HorizontalAlignment="Right" Content="{loc:Tr '清空此角色'}"/>
+        <Button Click="Forget" Height="28" FontSize="12" HorizontalAlignment="Right" Content="{loc:Tr '清空固定记忆'}"/>
        </DockPanel>
        <TextBlock Style="{StaticResource Small}" Grid.Row="4" x:Name="MemoryHint"/>
       </Grid>
      </Border>
+  </DockPanel>
   <StackPanel x:Name="ToolPage" Visibility="Collapsed">
    <Border Style="{StaticResource Panel}" Padding="22">
     <StackPanel>

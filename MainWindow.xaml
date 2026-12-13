@@ -1,5 +1,5 @@
 <Window x:Class="StarTrail.MainWindow" xmlns:loc="clr-namespace:StarTrail" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
- Title="{loc:Tr '星径 · AI 游戏陪伴'}" Icon="{StaticResource Compass}" WindowStartupLocation="CenterScreen" Width="1056" Height="744" MinWidth="790" MinHeight="564"
+ Title="{loc:Tr '星径 · AI 游戏陪伴'}" Icon="{StaticResource Compass}" WindowStartupLocation="CenterScreen" Width="1120" Height="744" MinWidth="790" MinHeight="564"
  FontFamily="Microsoft YaHei UI" Background="#0C1622" Foreground="{StaticResource Ink}">
  <Window.Resources>
   <Style x:Key="Nav" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
@@ -11,11 +11,11 @@
   </Style>
  </Window.Resources>
  <Viewbox Stretch="Uniform">
-  <Grid x:Name="Board" Width="1032" Height="696" Background="#0C1622">
-   <Grid.ColumnDefinitions><ColumnDefinition Width="250"/><ColumnDefinition/></Grid.ColumnDefinitions>
-   <Border Background="#101F30" BorderBrush="#2B4356" BorderThickness="0,0,1,0" Padding="20,22">
+  <Grid x:Name="Board" Width="1096" Height="696" Background="#0C1622">
+   <Grid.ColumnDefinitions><ColumnDefinition Width="314"/><ColumnDefinition/></Grid.ColumnDefinitions>
+   <Border Background="#101F30" BorderBrush="#2B4356" BorderThickness="0,0,1,0" Padding="17,18">
     <DockPanel>
-     <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,20">
+     <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,14">
       <Image Width="44" Height="44" Source="{StaticResource Compass}" Margin="0,0,12,0"/>
       <StackPanel>
        <TextBlock FontSize="23" FontWeight="Bold" Text="{loc:Tr '星径'}"/>
@@ -23,43 +23,79 @@
       </StackPanel>
      </StackPanel>
      <Button DockPanel.Dock="Bottom" x:Name="Settings" Click="SettingsClick" Height="42" Content="{loc:Tr '设置'}"/>
-     <StackPanel x:Name="MainNav">
-      <TextBlock Style="{StaticResource Label}" Text="{loc:Tr '游戏模式'}"/>
-      <ComboBox x:Name="Mode" SelectionChanged="ModeChanged"/>
-      <TextBlock Style="{StaticResource Label}" Text="{loc:Tr '游戏窗口'}"/>
-      <ComboBox x:Name="Games" SelectionChanged="GameChanged" ToolTip="{Binding SelectedItem, RelativeSource={RelativeSource Self}}"/>
-      <UniformGrid Columns="2" Margin="0,8,0,0">
-       <Button Click="RefreshClick" Height="30" Content="{loc:Tr '刷新'}" Margin="0,0,4,0"/>
-       <Button Click="PreviewClick" Height="30" Content="{loc:Tr '本地预览'}" Margin="4,0,0,0" Padding="4,0"/>
-      </UniformGrid>
-      <StackPanel Orientation="Horizontal" Margin="2,14,0,0">
-     <Ellipse x:Name="Signal" Fill="#B39663" Width="7" Height="7" Margin="0,0,8,0"/>
-     <TextBlock x:Name="LiveState" Style="{StaticResource Small}" Text="{loc:Tr '等待游戏窗口'}"/>
+     <Grid>
+     <DockPanel x:Name="MainNav">
+      <StackPanel DockPanel.Dock="Top">
+       <ComboBox x:Name="Mode" SelectionChanged="ModeChanged" ToolTip="{loc:Tr '游戏模式'}"/>
+       <ComboBox x:Name="Games" Margin="0,6,0,0" SelectionChanged="GameChanged" ToolTip="{Binding SelectedItem, RelativeSource={RelativeSource Self}}"/>
+       <UniformGrid Columns="2" Margin="0,7,0,0">
+        <Button Click="RefreshClick" Height="27" Content="{loc:Tr '刷新'}" Margin="0,0,4,0"/>
+        <Button Click="PreviewClick" Height="27" Content="{loc:Tr '本地预览'}" Margin="4,0,0,0" Padding="4,0"/>
+       </UniformGrid>
+       <DockPanel Margin="2,8,0,6">
+        <Ellipse x:Name="Signal" Fill="#B39663" Width="7" Height="7" Margin="0,0,8,0"/>
+        <TextBlock x:Name="LiveState" Style="{StaticResource Small}" Text="{loc:Tr '等待游戏窗口'}"/>
+        <TextBlock x:Name="FrameLabel" Style="{StaticResource Small}" TextTrimming="CharacterEllipsis" FontSize="11" Margin="6,0,0,0" ToolTip="{Binding Text,RelativeSource={RelativeSource Self}}"/>
+       </DockPanel>
       </StackPanel>
-      <TextBlock x:Name="FrameLabel" Style="{StaticResource Small}" FontSize="11" TextTrimming="CharacterEllipsis" Margin="2,5,0,0"/>
-      <Border Height="1" Background="#2B4356" Margin="0,22,0,18"/>
-      <Button Click="Navigate" Style="{StaticResource Nav}" Tag="chat" Content="{loc:Tr '陪伴对话'}"/>
-      <Button Click="Navigate" Style="{StaticResource Nav}" Tag="route" Content="{loc:Tr '升级向导'}"/>
-      <TextBlock x:Name="ModeNote" Style="{StaticResource Small}" TextWrapping="Wrap" LineHeight="21" Margin="2,13,0,0"/>
-     </StackPanel>
+      <UniformGrid DockPanel.Dock="Top" x:Name="Tabs" Rows="1" Margin="0,0,0,10">
+       <Button Click="Navigate" Style="{StaticResource Nav}" Tag="chat" FontSize="12" Margin="0,3,2,3" Padding="1,0" Height="32" Content="{loc:Tr '陪伴对话'}"/>
+       <Button Click="Navigate" Style="{StaticResource Nav}" Tag="route" FontSize="12" Margin="2,3,0,3" Padding="1,0" Height="32" Content="{loc:Tr '升级向导'}"/>
+      </UniformGrid>
+      <StackPanel DockPanel.Dock="Top">
+       <DockPanel Height="32" Margin="2,1,0,6">
+        <Button DockPanel.Dock="Right" x:Name="AddPersona" Height="29" Padding="9,0" FontSize="12" Click="CreatePersona" Foreground="{StaticResource Mint}">
+         <StackPanel Orientation="Horizontal">
+          <Path Data="M0,5 H10 M5,0 V10" Stroke="{StaticResource Mint}" StrokeThickness="1.5" VerticalAlignment="Center" Margin="0,0,6,0"/>
+          <TextBlock FontSize="12" Text="{loc:Tr '新建人设'}"/>
+         </StackPanel>
+        </Button>
+        <Button DockPanel.Dock="Right" x:Name="SearchChats" Margin="0,0,5,0" Width="31" Height="29" Padding="0" Click="ToggleFilter" Background="Transparent" BorderBrush="Transparent" ToolTip="{loc:Tr '搜索人设或对话'}" AutomationProperties.Name="{loc:Tr '搜索人设或对话'}">
+         <Path Data="M11,11 L15,15 M13,7 A6,6 0 1 1 1,7 A6,6 0 1 1 13,7" Stroke="{StaticResource Muted}" StrokeThickness="1.5"/>
+        </Button>
+        <TextBlock Foreground="{StaticResource Muted}" FontWeight="SemiBold" Text="{loc:Tr '人设'}"/>
+       </DockPanel>
+       <TextBox Style="{StaticResource Entry}" Height="30" Margin="0,0,0,6" FontSize="13" x:Name="FilterTitle" TextChanged="FilterChanged" ToolTip="{loc:Tr '搜索人设或对话'}" AutomationProperties.Name="{loc:Tr '搜索人设或对话'}" Visibility="Collapsed"/>
+       <TextBlock x:Name="HistoryCaption" Style="{StaticResource Small}" Foreground="{StaticResource Gold}" Margin="3,0,0,5" Visibility="Collapsed"/>
+      </StackPanel>
+      <ScrollViewer x:Name="TreeScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Margin="-4,0,-7,10">
+       <ScrollViewer.Resources>
+        <Style TargetType="ScrollBar">
+         <Setter Property="Width" Value="7"/>
+         <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ScrollBar">
+          <Track x:Name="PART_Track" IsDirectionReversed="True" Orientation="Vertical">
+           <Track.Thumb><Thumb><Thumb.Template><ControlTemplate TargetType="Thumb">
+            <Border Background="#475E72" Width="6" HorizontalAlignment="Right" CornerRadius="3"/>
+           </ControlTemplate></Thumb.Template></Thumb></Track.Thumb>
+          </Track>
+         </ControlTemplate></Setter.Value></Setter>
+        </Style>
+       </ScrollViewer.Resources>
+       <StackPanel x:Name="PersonaGroups" Margin="0,0,4,0"/>
+      </ScrollViewer>
+     </DockPanel>
      <StackPanel x:Name="SettingsNav" Visibility="Collapsed">
       <TextBlock Style="{StaticResource Label}" Text="{loc:Tr '设置'}"/>
         <Button Click="Navigate" Style="{StaticResource Nav}" Tag="model" Content="{loc:Tr '模型与账号'}"/>
         <Button Click="Navigate" Style="{StaticResource Nav}" Tag="voice" Content="{loc:Tr '语音与麦克风'}"/>
         <Button Click="Navigate" Style="{StaticResource Nav}" Tag="tools" Content="{loc:Tr '工具与搜索'}"/>
-        <Button Click="Navigate" Style="{StaticResource Nav}" Tag="memory" Content="{loc:Tr '长期记忆'}"/>
+        <Button Click="Navigate" Style="{StaticResource Nav}" Tag="memory" Content="{loc:Tr '历史与记忆'}"/>
         <Button Click="Navigate" Style="{StaticResource Nav}" Tag="overlay" Content="{loc:Tr '画面与悬浮窗'}"/>
         <Button Click="Navigate" Style="{StaticResource Nav}" Tag="guide" Content="{loc:Tr '魔兽设置'}"/>
         <Button Click="Navigate" Style="{StaticResource Nav}" Tag="about" Content="{loc:Tr '语言与更新'}"/>
 
      </StackPanel>
+     </Grid>
     </DockPanel>
    </Border>
    <DockPanel Grid.Column="1" Margin="24,0,24,0">
     <DockPanel DockPanel.Dock="Top" Height="86">
-     <TextBlock x:Name="PageTitle" FontSize="24" FontWeight="Bold"/>
+     <StackPanel VerticalAlignment="Center">
+      <TextBlock x:Name="PageTitle" FontSize="23" FontWeight="Bold"/>
+      <TextBlock x:Name="ModeNote" Margin="0,3,0,0" Style="{StaticResource Small}" FontSize="11"/>
+     </StackPanel>
      <Button DockPanel.Dock="Right" Margin="12,0,0,0" Foreground="{StaticResource Gold}" x:Name="StopVoice" Click="StopVoiceClick" Visibility="Collapsed" Content="{loc:Tr '停止语音'}"/>
-     <Border CornerRadius="9" Background="#1C3541" Padding="14,7" HorizontalAlignment="Right" VerticalAlignment="Center" MaxWidth="400">
+     <Border CornerRadius="9" Background="#1C3541" Padding="14,7" HorizontalAlignment="Right" VerticalAlignment="Center" MaxWidth="286">
       <TextBlock x:Name="CurrentModel" Foreground="{StaticResource Mint}" FontSize="13" TextTrimming="CharacterEllipsis"/>
      </Border>
     </DockPanel>

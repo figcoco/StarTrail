@@ -28,16 +28,21 @@ record Journal(bool Enabled,string Current,Dictionary<string,List<string>> Books
 sealed class MemoryBook
 {
     readonly string file;
+    internal string Root=>Path.GetDirectoryName(file)!;
+    internal string AccountKey=>Path.GetFileNameWithoutExtension(file);
+    // Persist even an empty notebook when a thread uses its localized default name.
+    internal void EnsureStored(){if(!File.Exists(file))Commit(data);}
+    internal void Erase()=>File.Delete(file);
     Journal data;
     public bool Enabled=>data.Enabled;
     public string Current=>data.Current;
     public string[] Names=>data.Books.Keys.ToArray();
     public IReadOnlyList<string> Notes=>data.Books[Current];
-    public MemoryBook(string identity,string? testRoot=null)
+    public MemoryBook(string identity,string? testRoot=null,bool enabled=true)
     {
         var key=Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(identity)));
         file=Path.Combine(testRoot??Data.Folder,"memory-"+key+".dat");
-        data=Data.Read<Journal>(file,true)??new(true,Ui.T("默认角色"),new(){[Ui.T("默认角色")]=[]});
+        data=Data.Read<Journal>(file,true)??new(enabled,Ui.T("默认角色"),new(){[Ui.T("默认角色")]=[]});
     }
     void Commit(Journal next){Data.Save(file,next,true);data=next;}
     public void Enable(bool enabled)=>Commit(data with {Enabled=enabled});
@@ -74,7 +79,15 @@ sealed class MemoryBook
         var keys=Enumerable.Range(0,Math.Max(0,query.Length-1)).Select(i=>query.Substring(i,2)).Distinct().ToArray();
         return string.Join("；",Notes.Where(n=>!general||!n.StartsWith(prefix,StringComparison.Ordinal)).OrderByDescending(n=>keys.Count(k=>n.Contains(k,StringComparison.OrdinalIgnoreCase))).Take(5));
     }
-    public string? Command(string raw,Scene? current=null,bool general=false)
+    public string? Command(string raw,Scene? current=null,bool general=false,string? speaker=null)
+    {
+        // A user-defined name may itself be a command prefix. Match the full text first.
+        var answer=LocalCommand(raw,current,general);
+        if(answer!=null||string.IsNullOrEmpty(speaker)||raw.Length<=speaker.Length||
+            !raw.StartsWith(speaker,StringComparison.OrdinalIgnoreCase))return answer;
+        return LocalCommand(raw[speaker.Length..].TrimStart(' ','，',',','：',':'),current,general);
+    }
+    string? LocalCommand(string raw,Scene? current,bool general)
     {
         raw=Regex.Replace(raw,@"^(?:你好[，, ]*)?星径[，,：: ]*","");
         string s=Regex.Replace(raw,@"\s+","").TrimEnd('。','？','！','?','!');

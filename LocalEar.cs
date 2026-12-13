@@ -29,6 +29,7 @@ sealed class LocalEar
     Action? finish;
     public Action<int>? LevelChanged;
     public Action? Decoding;
+    public bool EmptyUtterance {get;private set;}
     public bool Capturing=>input!=null;
     public bool Listening=>engine!=null||decoding!=null||Capturing;
     public int Peak { get; private set; }
@@ -67,15 +68,15 @@ sealed class LocalEar
         // Restrict homophone correction to explicit leveling questions, not ordinary small talk.
         return Regex.Replace(text,@"(去哪[儿里]|在哪[儿里]|怎么|如何|快速|组队|打怪|做任务|双人|单人)\s*(?:生机|升机|声机|上级)(?=[呢啊呀好快吗？。，！?!, ]|$)","$1升级");
     }
-    public void Listen(Action<string?,string?> complete,bool followUp=false,Stream? synthetic=null,string device="")
+    public void Listen(Action<string?,string?> complete,bool followUp=false,Stream? synthetic=null,string device="",bool keepWaiting=false)
     {
-        Stop();Peak=0;
+        Stop();Peak=0;EmptyUtterance=false;
         if(synthetic!=null){Recognize(synthetic,followUp,complete);return;}
         if(InputGain<=0)throw new Notice(Ui.T("麦克风已静音，请调高麦克风增益。"));
         try{
             var mic=input=new WaveInEvent{DeviceNumber=MicDevice.Resolve(device),WaveFormat=new WaveFormat(16000,16,1),
                 BufferMilliseconds=50,NumberOfBuffers=4};
-            var samples=liveBuffer=new MicBuffer();
+            var samples=liveBuffer=new MicBuffer(keepWaiting);
             finish=()=>{
                 if(input!=mic)return;
                 ReleaseMic();
@@ -91,6 +92,8 @@ sealed class LocalEar
                 dispatcher.BeginInvoke(()=>{
                     if(input!=mic)return;
                     samples.Push(pcm,InputGain);
+                    // Only healthy, idle callbacks renew the watchdog. A stalled device still times out.
+                    if(keepWaiting&&pcm.Length>0&&!samples.Started)deadline=Environment.TickCount64+16000;
                     Peak=samples.Highest;
                     LevelChanged?.Invoke(samples.Level);
                     if(samples.Finished)finish?.Invoke();
@@ -119,10 +122,11 @@ sealed class LocalEar
         using var request=decoding=new CancellationTokenSource();
         deadline=Environment.TickCount64+20000;
         string? text=null,warning=null;
+        bool empty=false;
         try{
             var samples=MandarinAsr.Samples(audio);
             text=Normalize(await neural!.DecodeAsync(samples,request.Token));
-            if(!Regex.IsMatch(text,@"[\p{L}\p{N}]")){warning=Ui.T("听到了声音，但没有识别出清楚的语句，请再说一次。");text=null;}
+            if(!Regex.IsMatch(text,@"[\p{L}\p{N}]")){warning=Ui.T("听到了声音，但没有识别出清楚的语句，请再说一次。");text=null;empty=true;}
         }catch(OperationCanceledException){return;}
         catch(Exception ex){
             warning=ex is Notice?ex.Message:Ui.T("中文引擎加载失败，请确认已完整解压，或选用 Windows 听写。");
@@ -130,6 +134,7 @@ sealed class LocalEar
         if(decoding!=request||request.IsCancellationRequested)return;
         decoding=null;
         voice?.Dispose();voice=null;
+        EmptyUtterance=empty;
         complete(text,warning);
     }
     void Recognize(Stream audio,bool followUp,Action<string?,string?> complete)
@@ -149,6 +154,7 @@ sealed class LocalEar
                         }
                     }catch{}
                     Stop();
+                    EmptyUtterance=result.Error==null&&!result.Cancelled&&string.IsNullOrWhiteSpace(text);
                     complete(text,error);
                 });
             };
