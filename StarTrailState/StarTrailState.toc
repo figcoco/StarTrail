@@ -1,0 +1,8 @@
+## Interface: 16001
+## Title: 星径状态
+## Notes: 只显示角色状态和任务日志数据条，供星径桌面向导读取。
+## Version: 1.2.1
+## SavedVariablesPerCharacter: StarTrailStateSettings
+
+Stripe.lua
+State.lua

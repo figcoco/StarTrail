@@ -1,0 +1,119 @@
+<Window xmlns:loc="clr-namespace:StarTrail" x:Class="StarTrail.MainWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ Title="{loc:Tr '星径  ·  魔兽世界：无限'}" Width="976" Height="752" MinWidth="740" MinHeight="550" WindowStartupLocation="CenterScreen"
+ FontFamily="Microsoft YaHei UI" Background="#0C1622" Foreground="{StaticResource Ink}" Icon="{StaticResource Compass}">
+ <Viewbox Stretch="Uniform">
+  <Grid x:Name="Board" Width="956" Height="704" Background="#0C1622">
+   <Grid.RowDefinitions><RowDefinition Height="92"/><RowDefinition Height="*"/><RowDefinition Height="58"/></Grid.RowDefinitions>
+   <DockPanel Margin="25,0">
+    <Image Width="48" Height="48" Source="{StaticResource Compass}" Margin="0,0,15,0"/>
+    <StackPanel VerticalAlignment="Center">
+     <TextBlock FontSize="24" FontWeight="Bold"><Run Text="{loc:Tr '星径 '}"/><Run FontWeight="Normal" Foreground="#617D8D"> / </Run><Run FontSize="16" Foreground="#C5D5DE" Text="{loc:Tr '无限升级向导'}"/></TextBlock>
+     <TextBlock FontSize="11" Margin="2,5,0,0" FontFamily="Consolas" Foreground="{StaticResource Mint}">STARTRAIL   /   WORLD OF WARCRAFT</TextBlock>
+    </StackPanel>
+    <Button DockPanel.Dock="Right" x:Name="SwitchLanguage" Click="LanguageClick" Height="33" Margin="10,0,0,0" Padding="10,0" ToolTip="简体中文 / English"/>
+    <Button DockPanel.Dock="Right" Click="HelpClick" Height="33" Margin="12,0,0,0" Content="{loc:Tr '使用说明'}"/>
+    <Button DockPanel.Dock="Right" Click="InstallClick" Height="33" Content="{loc:Tr '安装星径状态'}"/>
+    <Button DockPanel.Dock="Right" Click="CompanionClick" Height="33" Style="{StaticResource Primary}" Margin="0,0,12,0" Content="{loc:Tr '语音陪伴'}"/>
+    <StackPanel HorizontalAlignment="Right" Orientation="Horizontal" Margin="0,0,20,0">
+     <Ellipse x:Name="Signal" Fill="#B39663" Width="7" Height="7" Margin="0,0,8,0"/>
+     <TextBlock x:Name="LiveState" Style="{StaticResource Small}" Text="{loc:Tr '等待游戏窗口'}"/>
+    </StackPanel>
+   </DockPanel>
+   <Grid Margin="24,0" Grid.Row="1">
+    <Grid.ColumnDefinitions><ColumnDefinition Width="510"/><ColumnDefinition Width="16"/><ColumnDefinition/></Grid.ColumnDefinitions>
+    <Grid>
+     <Grid.RowDefinitions><RowDefinition Height="336"/><RowDefinition Height="14"/><RowDefinition/></Grid.RowDefinitions>
+     <Border Style="{StaticResource Panel}" ClipToBounds="True">
+      <Grid>
+       <Grid.Clip><RectangleGeometry Rect="0,0,508,334" RadiusX="13" RadiusY="13"/></Grid.Clip>
+       <Grid.Background><LinearGradientBrush StartPoint="0,.15" EndPoint="1,1"><GradientStop Offset="0" Color="#172C3E"/><GradientStop Offset="1" Color="#254F57"/></LinearGradientBrush></Grid.Background>
+       <Canvas IsHitTestVisible="False" Width="508" Height="334" ClipToBounds="True">
+        <Ellipse Canvas.Left="290" Canvas.Top="-43" Width="290" Height="290"><Ellipse.Fill><RadialGradientBrush><GradientStop Color="#44FAD093"/><GradientStop Color="#00285760" Offset="1"/></RadialGradientBrush></Ellipse.Fill></Ellipse>
+        <Ellipse Canvas.Left="412" Canvas.Top="77" Width="43" Height="43" Fill="#F6D8A2"/>
+        <Path Fill="#3B6770" Data="M0,157 L117,111 205,141 282,95 315,127 372,77 415,132 448,113 508,58 V232 H0Z"/>
+        <Path Fill="#90AAA1" Data="M345,103 L372,77 396,108 373,90 370,95 366,92Z M458,104 L508,58 508,91 497,81 484,97 482,91Z"/>
+        <Path Fill="#234753" Data="M0,136 L114,145 227,98 315,148 386,119 425,147 508,90 V231 H0Z"/>
+        <Path Fill="#172F41" Data="M0,138 L98,103 208,147 281,121 351,156 404,142 481,150 508,129 V336 H0Z"/>
+        <Path Fill="#102334" Data="M0,146 Q112,130 195,167 T360,168 L424,159 508,168 V334 H0Z"/>
+        <Path Stroke="#5EDBC4" StrokeThickness="1.6" StrokeDashArray="2,3" Data="M309,174 C372,146 329,121 393,137 S450,118 479,118"/>
+        <Path Fill="#FADA98" Data="M474,118 479,111 484,118 479,125Z M390,137 393,133 396,137 393,141Z M302,62 h4 v1 h-4Z M398,55 h2 v2 h-2Z M456,43 h2 v2 h-2Z M340,83 h2 v2 h-2Z"/>
+        <Rectangle Width="408" Height="197"><Rectangle.Fill><LinearGradientBrush StartPoint="0,0" EndPoint="1,0"><GradientStop Color="#142739" Offset="0"/><GradientStop Color="#F015293A" Offset=".5"/><GradientStop Color="#00172939" Offset="1"/></LinearGradientBrush></Rectangle.Fill></Rectangle>
+        <Rectangle Width="508" Height="142" Canvas.Top="116"><Rectangle.Fill><LinearGradientBrush StartPoint="0,0" EndPoint="0,1"><GradientStop Color="#00112234"/><GradientStop Color="#102334" Offset=".6"/></LinearGradientBrush></Rectangle.Fill></Rectangle>
+       </Canvas>
+       <Grid Margin="22,18,22,14">
+        <Grid.RowDefinitions><RowDefinition Height="25"/><RowDefinition Height="37"/><RowDefinition Height="38"/><RowDefinition Height="27"/><RowDefinition Height="44"/><RowDefinition Height="1"/><RowDefinition Height="38"/><RowDefinition Height="30"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+        <DockPanel>
+         <TextBlock FontSize="15" FontWeight="Bold" Text="{loc:Tr '当前路线'}"/>
+         <Border CornerRadius="4" HorizontalAlignment="Left" Background="#224840" Padding="8,2" Margin="12,0,0,0"><TextBlock x:Name="SourceTag" Foreground="{StaticResource Mint}" FontSize="12"/></Border>
+         <Button HorizontalAlignment="Right" Click="DemoClick" x:Name="Demo" Height="25" FontSize="12" Padding="9,0" Content="{loc:Tr '演示悬浮窗'}"/>
+        </DockPanel>
+        <TextBlock Grid.Row="1" x:Name="Location" Foreground="{StaticResource Mint}" VerticalAlignment="Bottom" TextTrimming="CharacterEllipsis"/>
+        <TextBlock Grid.Row="2" x:Name="Head" FontSize="22" FontWeight="Bold" TextTrimming="CharacterEllipsis"/>
+        <TextBlock Grid.Row="3" x:Name="Where" Foreground="{StaticResource Gold}" FontSize="14" TextTrimming="CharacterEllipsis"/>
+        <TextBlock Grid.Row="4" x:Name="Details" FontSize="13" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" Foreground="#DBE7EC"/>
+        <Border Grid.Row="5" Background="#344D5C"/>
+        <TextBlock Grid.Row="6" x:Name="Next" TextTrimming="CharacterEllipsis"/>
+        <TextBlock Grid.Row="7" x:Name="Then" TextTrimming="CharacterEllipsis"/>
+        <TextBlock Grid.Row="8" x:Name="Why" Style="{StaticResource Small}" TextWrapping="Wrap" TextTrimming="CharacterEllipsis"/>
+       </Grid>
+      </Grid>
+     </Border>
+     <Border Grid.Row="2" Style="{StaticResource Panel}" Padding="19,14">
+      <StackPanel>
+       <DockPanel><TextBlock FontSize="15" FontWeight="Bold" Text="{loc:Tr '游戏画面'}"/><TextBlock x:Name="FrameLabel" Style="{StaticResource Small}" HorizontalAlignment="Right" Text="{loc:Tr '只捕获所选的魔兽窗口'}"/></DockPanel>
+       <DockPanel Margin="0,11,0,10">
+        <Button DockPanel.Dock="Right" Height="34" Click="RefreshClick" Margin="8,0,0,0" Content="{loc:Tr '刷新'}"/>
+        <ComboBox x:Name="Games" SelectionChanged="GameChanged"/>
+       </DockPanel>
+       <DockPanel>
+        <Button DockPanel.Dock="Right" Click="PreviewClick" Height="27" FontSize="12" Padding="9,0" Content="{loc:Tr '本地预览'}"/>
+        <CheckBox x:Name="AutoFollow" DockPanel.Dock="Right" VerticalAlignment="Center" Content="{loc:Tr '启动时跟随'}" Margin="0,0,16,0" Click="FollowPreference" ToolTip="{loc:Tr '启动时发现唯一可用的魔兽窗口后跟随；仅游戏前台处理本地状态。'}"/>
+        <CheckBox x:Name="Mask" IsChecked="True" VerticalAlignment="Center" Content="{loc:Tr '看图时遮挡左下角聊天区'}" Click="MaskClick"/>
+       </DockPanel>
+       <TextBlock Style="{StaticResource Small}" Margin="0,8,0,12" Text="{loc:Tr '看图规划和已允许的对话看图会发送游戏截图。其他区域仍可见。'}"/>
+       <DockPanel>
+        <Button x:Name="Vision" DockPanel.Dock="Right" Width="225" Click="VisionClick" Content="{loc:Tr '看图规划    Ctrl + Alt + G'}"/>
+        <Button x:Name="Start" Margin="0,0,10,0" Style="{StaticResource Primary}" Click="StartClick" Content="{loc:Tr '开始本地跟随'}"/>
+       </DockPanel>
+       <TextBlock Margin="0,11,0,0" Style="{StaticResource Small}" Text="{loc:Tr 'Ctrl + Alt + H   显隐悬浮窗       ·       无边框窗口 / 窗口模式'}"/>
+      </StackPanel>
+     </Border>
+    </Grid>
+    <Border Grid.Column="2" Style="{StaticResource Panel}" Padding="19,16">
+     <StackPanel>
+      <DockPanel><TextBlock FontSize="15" FontWeight="Bold" Text="{loc:Tr 'ChatGPT 订阅'}"/><Button DockPanel.Dock="Right" Click="UsageClick" HorizontalAlignment="Right" Height="26" FontSize="12" Padding="9,0" Content="{loc:Tr '订阅用量 ↗'}"/></DockPanel>
+      <ComboBox x:Name="Profiles" Margin="0,10,0,8" SelectionChanged="ProfileChanged"/>
+      <DockPanel>
+       <Button x:Name="Logout" DockPanel.Dock="Right" Click="LogoutClick" Margin="8,0,0,0" Height="34" Padding="12,0" Content="{loc:Tr '退出'}"/>
+       <Button x:Name="Sign" Click="SignClick" Height="34" Background="#DFE9EA" BorderBrush="#EBEEED" Foreground="#142432">Continue with ChatGPT</Button>
+      </DockPanel>
+      <ComboBox x:Name="Models" Margin="0,8,0,0"/>
+      <TextBlock x:Name="AccountNote" Margin="0,7,0,0" Style="{StaticResource Small}" Text="{loc:Tr '共享现有套餐额度，不读取本机 API Key。'}"/>
+      <Border Height="1" Background="#2B4052" Margin="0,15"/>
+      <DockPanel><TextBlock FontSize="15" FontWeight="Bold" Text="{loc:Tr 'AI 判断'}"/><TextBlock x:Name="Budget" Style="{StaticResource Small}" HorizontalAlignment="Right"/></DockPanel>
+      <TextBox x:Name="Goal" MaxLength="140" Height="54" Padding="9,6" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" FontSize="13" Foreground="#DAE7F0" CaretBrush="#FFFFFF" Background="#0F1D2B" BorderBrush="#344C61" Margin="0,10,0,10" Text="{loc:Tr '优先顺路交任务，少跑图，单人避开精英。'}"/>
+      <CheckBox x:Name="Auto" Content="{loc:Tr '用订阅自动判断下一步'}" Click="AutoClick"/>
+      <TextBlock Margin="0,7,0,10" Style="{StaticResource Small}" Text="{loc:Tr '只发状态文字 · 间隔 ≥ 3 分钟 · 最多 6 次 / 小时'}"/>
+      <Button x:Name="Rank" Click="RankClick" Height="34" Content="{loc:Tr '按状态规划    Ctrl + Alt + R'}"/>
+      <Border Height="1" Background="#2B4052" Margin="0,15"/>
+      <TextBlock FontSize="15" FontWeight="Bold" Text="{loc:Tr '悬浮向导'}"/>
+      <DockPanel Margin="0,11,0,10">
+       <CheckBox x:Name="Voice" DockPanel.Dock="Right" Content="{loc:Tr '路线朗读'}" Click="VoiceClick"/>
+       <CheckBox x:Name="Locked" Content="{loc:Tr '鼠标穿透'}" IsChecked="True" Click="LockClick"/>
+      </DockPanel>
+      <DockPanel>
+       <Button DockPanel.Dock="Right" Click="CenterClick" Height="30" Padding="9,0" FontSize="12" Margin="12,0,0,0" Content="{loc:Tr '重置位置'}"/>
+       <TextBlock Text="{loc:Tr '字号'}" Style="{StaticResource Small}" Margin="0,0,10,0"/>
+       <Slider x:Name="Zoom" Minimum="0.8" Maximum="1.5" Value="1" TickFrequency="0.1" IsSnapToTickEnabled="True" VerticalAlignment="Center" ValueChanged="ZoomChanged"/>
+      </DockPanel>
+     </StackPanel>
+    </Border>
+   </Grid>
+   <DockPanel Grid.Row="2" Margin="27,0">
+    <TextBlock DockPanel.Dock="Right" x:Name="Tally" Style="{StaticResource Small}" Margin="10,0,0,0"/>
+    <Button DockPanel.Dock="Right" x:Name="Cancel" Click="CancelClick" Height="27" Margin="5,0" Visibility="Collapsed" Content="{loc:Tr '取消'}"/>
+    <TextBlock x:Name="Status" TextWrapping="Wrap" FontSize="13" Foreground="{StaticResource Mint}" Text="{loc:Tr '先连接插件，再开始本地跟随。看图模式可独立使用。'}"/>
+   </DockPanel>
+  </Grid>
+ </Viewbox>
+</Window>

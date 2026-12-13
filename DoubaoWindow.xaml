@@ -1,0 +1,50 @@
+<Window xmlns:loc="clr-namespace:StarTrail" x:Class="StarTrail.DoubaoWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ Title="{loc:Tr '星径  ·  豆包语音'}" Icon="{StaticResource Compass}" Width="546" Height="558" ResizeMode="NoResize" WindowStartupLocation="CenterOwner"
+ FontFamily="Microsoft YaHei UI" Background="#0C1622" Foreground="{StaticResource Ink}">
+ <Viewbox Stretch="Uniform">
+  <Grid x:Name="Board" Width="524" Height="504" Background="#0C1622">
+   <Grid Margin="20,14,20,16">
+    <Grid.RowDefinitions><RowDefinition Height="52"/><RowDefinition Height="334"/><RowDefinition Height="48"/><RowDefinition Height="40"/></Grid.RowDefinitions>
+    <DockPanel>
+     <Button DockPanel.Dock="Right" Click="ConsoleClick" Height="31" FontSize="12.5" Content="{loc:Tr '火山引擎控制台 ↗'}"/>
+     <TextBlock FontSize="20" FontWeight="Bold" Text="{loc:Tr '豆包语音合成'}"/>
+    </DockPanel>
+    <Border Grid.Row="1" Style="{StaticResource Panel}" Padding="16,13">
+     <StackPanel>
+      <Grid Margin="0,2,0,15">
+       <Grid.ColumnDefinitions><ColumnDefinition Width="184"/><ColumnDefinition Width="12"/><ColumnDefinition/></Grid.ColumnDefinitions>
+       <StackPanel>
+        <TextBlock Foreground="{StaticResource Mint}" Margin="0,0,0,7" FontWeight="SemiBold" Text="{loc:Tr '合成模型'}"/>
+        <ComboBox x:Name="ModelChoice" SelectionChanged="ModelChanged" AutomationProperties.Name="{loc:Tr '豆包合成模型'}"/>
+       </StackPanel>
+       <StackPanel Grid.Column="2">
+        <TextBlock Foreground="{StaticResource Mint}" Margin="0,0,0,7" FontWeight="SemiBold" Text="{loc:Tr '音色'}"/>
+        <ComboBox x:Name="SpeakerChoice" AutomationProperties.Name="{loc:Tr '豆包音色'}"/>
+       </StackPanel>
+      </Grid>
+      <DockPanel>
+       <TextBlock Foreground="{StaticResource Gold}" FontWeight="SemiBold" Text="{loc:Tr '语音服务 API Key'}"/>
+       <TextBlock x:Name="KeyHint" Style="{StaticResource Small}" HorizontalAlignment="Right"/>
+      </DockPanel>
+      <PasswordBox x:Name="Secret" MaxLength="512" Margin="0,7,0,6" Height="34" Padding="8,0" VerticalContentAlignment="Center"
+       Background="#0D1B28" BorderBrush="#385365" Foreground="{StaticResource Ink}" CaretBrush="{StaticResource Mint}"/>
+      <TextBlock Style="{StaticResource Small}" TextWrapping="Wrap" LineHeight="19" Text="{loc:Tr '请使用豆包语音控制台中已开通所选模型的项目密钥，不是方舟密钥。两个版本共用一份密钥，仅加密保存在当前 Windows 账户。'}"/>
+      <Border Margin="0,12,0,12" Height="1" Background="#32495D"/>
+      <CheckBox x:Name="ChatOnly" Content="{loc:Tr '仅聊天回复用豆包，路线和主动搭话用本机音色'}"/>
+      <TextBlock Margin="0,10,0,0" TextWrapping="Wrap" FontSize="13" LineHeight="20" Text="{loc:Tr '豆包试听和朗读会将文字发给火山引擎，单独计费。保存设置不会发起合成。想全天免费朗读，在陪伴面板选本机音色即可。'}"/>
+      <DockPanel Margin="0,9,0,0">
+       <Button DockPanel.Dock="Right" Click="BillingClick" Height="28" FontSize="12.5" Content="{loc:Tr '计费说明 ↗'}"/>
+       <TextBlock Style="{StaticResource Small}" Text="{loc:Tr '费用与 ChatGPT 订阅分开，两个版本按各自规则计费。'}"/>
+      </DockPanel>
+     </StackPanel>
+    </Border>
+    <TextBlock Grid.Row="2" x:Name="Info" FontSize="12.5" Foreground="{StaticResource Mint}" TextWrapping="Wrap"/>
+    <DockPanel Grid.Row="3">
+     <Button x:Name="Remove" Click="ForgetClick" Height="34" Content="{loc:Tr '移除密钥'}"/>
+     <Button DockPanel.Dock="Right" Style="{StaticResource Primary}" Margin="9,0,0,0" Height="34" Click="SaveClick" Content="{loc:Tr '保存并选用'}"/>
+     <Button HorizontalAlignment="Right" Height="34" IsCancel="True" Content="{loc:Tr '取消'}"/>
+    </DockPanel>
+   </Grid>
+  </Grid>
+ </Viewbox>
+</Window>
