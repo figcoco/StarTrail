@@ -24,7 +24,7 @@ sealed class Dialogue
 
 record Journal(bool Enabled,string Current,Dictionary<string,List<string>> Books);
 
-// One encrypted file per ChatGPT identity. Character names are entered by hand, never read from chat.
+// One encrypted file per account or API endpoint. Character names are entered by hand, never read from chat.
 sealed class MemoryBook
 {
     readonly string file;
@@ -66,14 +66,15 @@ sealed class MemoryBook
         if(a.Count>=30)throw new Notice(Ui.T("这个角色已有 30 条记忆，先删掉一条吧。"));
         a.Insert(0,text);Replace(a);
     }
-    public string Context(string query)
+    const string prefix="上次进度：";
+    public string Context(string query,bool general=false)
     {
         if(!Enabled || Notes.Count==0)return "";
         // Rank matching Chinese bigrams, then retain insertion order (newest first).
         var keys=Enumerable.Range(0,Math.Max(0,query.Length-1)).Select(i=>query.Substring(i,2)).Distinct().ToArray();
-        return string.Join("；",Notes.OrderByDescending(n=>keys.Count(k=>n.Contains(k,StringComparison.OrdinalIgnoreCase))).Take(5));
+        return string.Join("；",Notes.Where(n=>!general||!n.StartsWith(prefix,StringComparison.Ordinal)).OrderByDescending(n=>keys.Count(k=>n.Contains(k,StringComparison.OrdinalIgnoreCase))).Take(5));
     }
-    public string? Command(string raw,Scene? current=null)
+    public string? Command(string raw,Scene? current=null,bool general=false)
     {
         raw=Regex.Replace(raw,@"^(?:你好[，, ]*)?星径[，,：: ]*","");
         string s=Regex.Replace(raw,@"\s+","").TrimEnd('。','？','！','?','!');
@@ -81,7 +82,9 @@ sealed class MemoryBook
             return Ui.T("请在陪伴面板里点清空，确认后才会删除。");
         if(s is "你记得什么" or "查看记忆" or "我的记忆")
             return !Enabled?Ui.T("长期记忆已关闭。"):Notes.Count==0?Ui.T("这个角色还没有记忆。"):Ui.T("我记得：")+Dialogue.Short(string.Join("；",Notes.Take(3)),145);
-        const string prefix="上次进度：";
+        if(general&&s is "上次进度" or "我上次玩到哪了" or "上次玩到哪了" or "上次玩到哪里了" or
+            "记住当前进度" or "记住这次进度" or "记住进度" or "记住游戏进度")
+            return Ui.T("通用模式请手动描述进度，例如「记住我已到第二章」。");
         if(s is "上次进度" or "我上次玩到哪了" or "上次玩到哪了" or "上次玩到哪里了")
             return !Enabled?Ui.T("长期记忆已关闭。"):Notes.FirstOrDefault(n=>n.StartsWith(prefix))??Ui.T("还没保存过进度。跟随时说「记住当前进度」试试。");
         if(s is "记住当前进度" or "记住这次进度" or "记住进度" or "记住游戏进度"){
@@ -103,47 +106,5 @@ sealed class MemoryBook
         var matches=Notes.Select((n,i)=>(n,i)).Where(x=>x.n.Contains(value,StringComparison.OrdinalIgnoreCase)).ToArray();
         if(matches.Length!=1)return Ui.T("没有唯一匹配的记忆，请在面板中选择要删除的那条。");
         Remove(matches[0].i);return Ui.T("已经忘记了。");
-    }
-}
-
-record Remark(string Kind,string Text);
-sealed class Campfire
-{
-    public static bool AllowAI(List<long> calls,long now)
-    {
-        calls.RemoveAll(t=>t<=now-3600);
-        return calls.Count<2&&(calls.Count==0||now-calls.Max()>=1200);
-    }
-    public static readonly Dictionary<string,string> Events=new(){
-        ["level"]="升级",["quest"]="任务可交",["revive"]="复活",["party"]="组队",["zone"]="换区",["break"]="休息提醒"
-    };
-    Scene? last;
-    long seen,next,rest;
-    public void Reset(){last=null;rest=0;}
-    public void Quiet(long now)=>next=Math.Max(next,now+90);
-    public Remark? Observe(Scene s,long now,bool free)
-    {
-        if(!s.Ready)return null;
-        var p=last;last=s;
-        long gap=now-seen;seen=now;
-        if(p==null||gap>30||gap<0||p.State?.Class!=s.State?.Class||p.Level>s.Level){
-            rest=now+1800;return null;
-        }
-        if(!free||now<next||s.State?.Flag is "B" or "D")return null;
-        Remark? r=null;
-        bool alt=Random.Shared.Next(2)==1;
-        if(s.Level>p.Level)
-            r=new("level",alt?Ui.Pick($"恭喜，{s.Level} 级啦！下一段想冲一冲，还是边走边逛？",$"Level {s.Level}! Want to keep pushing or explore a bit?"):Ui.Pick($"{s.Level} 级了！今天这趟，哪个任务让你印象最深？",$"Level {s.Level}! Which quest stood out today?"));
-        else if(p.State?.Flag=="D"&&s.State?.Flag=="N")
-            r=new("revive",alt?Ui.T("欢迎回来。刚才那段要不要换个走法？"):Ui.T("又见面了！要我帮你想个稳一点的办法吗？"));
-        else if(p.State?.Size==1&&s.State?.Size>1)
-            r=new("party",Ui.T("有队友啦！这趟你们打算一起做任务，还是先等人齐？"));
-        else if(s.Steps.FirstOrDefault(t=>t.Phase=="T"&&p.Steps.Any(q=>q.Id==t.Id&&q.Phase=="W")) is {} t)
-            r=new("quest",alt?Ui.Pick($"《{t.Name}》可以交了。要顺路看看还有哪些一起交吗？",$"{t.Name} is ready. Any other turn-ins on the way?"):Ui.Pick($"拿下《{t.Name}》了！这趟还顺利吗？",$"Finished {t.Name}! How did it go?"));
-        else if(p.Map>0&&s.Map>0&&s.Map!=p.Map&&s.Zone!="")
-            r=new("zone",alt?Ui.Pick($"到{s.Zone}了。这里你以前来过吗？",$"Welcome to {s.Zone}. Been here before?"):Ui.Pick($"进{s.Zone}啦。你更喜欢探索新地图，还是沿着熟路升级？",$"We made it to {s.Zone}. Prefer exploring or sticking to familiar paths?"));
-        else if(now>=rest){r=new("break",Ui.T("一起跑了有一阵了，喝口水吧。接下来有什么小目标？"));rest=now+1800;}
-        if(r!=null)Quiet(now);
-        return r;
     }
 }

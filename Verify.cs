@@ -12,7 +12,7 @@ using NAudio.Wave.SampleProviders;
 
 namespace StarTrail;
 
-static class Verify
+static partial class Verify
 {
     public static async Task VoiceSamples(bool meloOnly=false)
     {
@@ -405,7 +405,7 @@ static class Verify
             await finish.Task.WaitAsync(TimeSpan.FromSeconds(5));
         });
         if(voice.Active==null)voice.Builtin.Add(new("fixture","Windows"));
-        var panel=new CompanionWindow(parent,voice);
+        var panel=new CompanionPanel(parent,voice);
         var pending=panel.PresentReply(answer,true);
         var play=await ready.Task.WaitAsync(TimeSpan.FromSeconds(3));
         Pass(renders.SequenceEqual([answer])&&!parent.CaptionText.Contains(answer)&&!pending.IsCompleted,
@@ -426,7 +426,7 @@ static class Verify
         panel.Finish();
         var failed=new VoiceRack((_,_,_,_,_)=>throw new Notice("模拟输出失败"));
         failed.Change(failed.Settings with{Selected=new("fixture","Windows")});
-        var silent=new CompanionWindow(parent,failed);
+        var silent=new CompanionPanel(parent,failed);
         Pass(await silent.PresentReply(answer,true)=="模拟输出失败"&&parent.CaptionText.EndsWith(answer),"retain answer if audio fails before first sample");
         silent.Finish();
         var original=new VoiceSettings(Selected:Doubao.Presets3[0],InputName:"fixture",CloudChatOnly:true);
@@ -442,7 +442,7 @@ static class Verify
         Pass(defaults is {InputGain:100,PlaybackVolume:100,AutoLevel:true},"existing profiles keep original mic and output levels");
         var rack=new VoiceRack((_,_,_,_,_)=>throw new Exception("muted output requested synthesis"));
         rack.Builtin.Add(new("test","Windows"));
-        var panel=new CompanionWindow(parent,rack);
+        var panel=new CompanionPanel(parent,rack);
         panel.AutoLevel.IsChecked=false;
         panel.Gain.Value=175;panel.Volume.Value=37;
         var saved=JsonSerializer.Deserialize<VoiceSettings>(JsonSerializer.Serialize(rack.Settings))!;
@@ -498,7 +498,7 @@ static class Verify
             started(TimeSpan.FromSeconds(1));played.Add(voice.Name);
         });
         if(rack.Builtin.Count==0)rack.Builtin.Add(new("本机","Windows"));
-        var panel=new CompanionWindow(parent,rack);
+        var panel=new CompanionPanel(parent,rack);
         panel.Voices.ItemsSource=Doubao.All;
         var pair=new[]{Doubao.Presets[0],Doubao.Presets[4]};
         foreach(var voice in pair){
@@ -509,7 +509,7 @@ static class Verify
              "no substitute on 403; requested: "+string.Join(" -> ",attempts)+"; played: "+string.Join(", ",played));
         Pass(panel.VoiceFeedback.Visibility==Visibility.Visible&&panel.VoiceFeedback.Text.Contains("403")&&
             panel.VoiceFeedback.Text.Contains("开通管理")&&!panel.Hint.Text.Contains("fixture-secret"),"403 explanation next to selector without reflecting response data");
-        Render(panel.Board,920,718,"preview-error");
+        panel.ShowPage("voice");Render(panel.Board,734,556,"preview-error");
         var message=await rack.Speak("普通回复");
         Pass(played.Count==1&&message?.Contains("403")==true&&message.Contains(played[0]),"normal chat still announces its actual fallback");
         denied=false;attempts.Clear();played.Clear();
@@ -653,10 +653,11 @@ static class Verify
         Pass(restored.Notes.Count==0,"no false progress without fresh state");
         restored.Command("记住当前进度",scene);restored.Command("记住当前进度",scene);
         Pass(restored.Notes.Count==1&&new MemoryBook("local-test",path).Command("上次玩到哪了？")!.Contains(scene.Level+"级战士"),"named checkpoint upsert and local recall");
+        Pass(restored.Context("进度",true)==""&&restored.Context("进度")!="","no WoW checkpoint in general context");
         restored.Clear();
         restored.Remember("优先和朋友一起升级");restored.Remember("跑图时喜欢听故事");
         var rack=new VoiceRack(true);
-        var panel=new CompanionWindow(parent,rack);
+        var panel=new CompanionPanel(parent,rack);
         using var silent=new MicBuffer();
         if(silent.SpeechGate)Pass(FanOnly(),"steady synthetic fan noise does not start a speech turn");
         Pass(silent.Problem!.Contains("数据"),"differentiate missing capture callbacks");
@@ -677,6 +678,7 @@ static class Verify
             legacyOptions.Model=="last"&&legacyOptions.AutoPlan&&legacyOptions.FollowOnStart&&legacyOptions.PassThrough&&!legacyOptions.ReadRoute,"upgrade preserves input, model and defaults new flags");
         var disabled=legacySettings with{Continue=false,Improvise=false,Shortcut=false,PreferWindows=true};
         Pass(JsonSerializer.Deserialize<VoiceSettings>(JsonSerializer.Serialize(disabled))==disabled,"saved toggles and engine choice round-trip");
+        TestRounds(panel,rack,legacySettings,legacyOptions);
         Pass(!MandarinAsr.Present(path)&&!new LocalEar(path).Enhanced,"light package avoids missing models");
         panel.AccountLabel.Text="演示  /  装备查询";
         panel.Chat.Children.Clear();
@@ -685,7 +687,7 @@ static class Verify
         panel.Reference("https://wuxianwow.com/item/6975");
         panel.Line("星径","双手斧，加 16 力量和 15 耐力。完成「旋风武器」后选它。");
         panel.HintText("演示 · 可点击来源查看详情");
-        Render(panel.Board,920,718,"companion");
+        Render(panel.Board,734,556,"wow-chat");
         var packs=new PacksWindow(rack);
         Render(packs.Board,592,650,"voice-packs");
         var cloud=new DoubaoWindow(rack,true);
@@ -783,6 +785,28 @@ static class Verify
         Pass(!ear.Listening&&!string.IsNullOrEmpty(transcript),"async dictation from test WAV (no microphone)");
         Pass(LocalEar.Normalize("去哪里生机")=="去哪里升级"&&LocalEar.Normalize("充满生机")=="充满生机","contextual homophone repair");
     }
+    static void RenderShell(MainWindow main,string suffix)
+    {
+        main.Mode.SelectedIndex=0;
+        main.Games.ItemsSource=new[]{"Demo  ·  Minecraft"};
+        main.Games.SelectedIndex=0;
+        var panel=(CompanionPanel)main.PanelHost.Content;
+        panel.Chat.Children.Clear();
+        panel.Line(Ui.T("你"),Ui.Pick("帮我查一下，生存模式要做一个最小的下界传送门，需要哪些材料？","Look up the materials for the smallest Nether portal in survival mode."));
+        panel.TraceTool(Ui.T("联网搜索")+" · Minecraft Wiki  /  Nether Portal");
+        panel.Reference("https://minecraft.wiki/w/Nether_portal","Nether portal — Minecraft Wiki");
+        panel.Line(Ui.T("星径"),Ui.Pick("准备 10 块黑曜石和打火石。外框宽 4 格、高 5 格，四个角可以空着，最后对着框内底部点火。","Bring 10 obsidian blocks and flint and steel. Make a frame 4 blocks wide and 5 tall, skip the corners, then light the inside at the bottom."));
+        panel.AccountLabel.Text="Demo  /  Web search";
+        main.LiveState.Text=Ui.T("游戏已就绪");
+        Render(main.Board,1032,696,"companion"+suffix);
+        panel.HintText(Ui.T("麦克风已关闭。"));
+        Pass(main.General&&main.RoutePage.Visibility==Visibility.Collapsed&&panel.AllowDatabase.Visibility==Visibility.Collapsed&&panel.AllowState.Visibility==Visibility.Collapsed,"general mode hides game-specific tools "+suffix);
+        main.Go("voice");Render(main.Board,1032,696,"voice"+suffix);
+        main.Go("tools");Render(main.Board,1032,696,"tools"+suffix);
+        main.Go("model");main.Providers.SelectedIndex=1;Render(main.Board,1032,696,"model"+suffix);
+        main.Go("about");Render(main.Board,1032,696,"about"+suffix);
+        main.Mode.SelectedIndex=1;
+    }
     public static async Task Run()
     {
         Directory.CreateDirectory("obj");
@@ -792,9 +816,9 @@ static class Verify
         await LevelTests(window);
         await PreviewTests(window);
         await SpeechTimingTests(window);
-        Render(window.Board,956,704,"welcome");
+        Render(window.Board,1032,696,"welcome");
         window.ForVerification();
-        Render(window.Board,956,704,"dashboard");
+        Render(window.Board,1032,696,"dashboard");
         var hud=new Overlay();
         hud.Bind(MainWindow.Example,"演示数据  ·  不消耗额度");
         hud.Card.Measure(new Size(366,double.PositiveInfinity));
@@ -804,9 +828,9 @@ static class Verify
         try{
             var english=new MainWindow(true);
             english.ForVerification();
-            Render(english.Board,956,704,"dashboard-en");
+            Render(english.Board,1032,696,"dashboard-en");
             var voices=new VoiceRack(true);
-            var englishChat=new CompanionWindow(english,voices);
+            var englishChat=new CompanionPanel(english,voices);
             englishChat.Attach("offline",new MemoryBook("english",Path.GetFullPath("obj/memory-en-"+Guid.NewGuid().ToString("N"))));
             englishChat.Chat.Children.Clear();
             englishChat.Line("You","Which talents should I take for solo leveling?");
@@ -815,7 +839,7 @@ static class Verify
             englishChat.Reference("https://wuxianwow.com/talents/1");
             englishChat.Line("StarTrail","Try Two-Handed Weapon Specialization after 15 points in Arms.");
             englishChat.HintText("Demo · Open the source link to inspect the tree.");
-            Render(englishChat.Board,920,718,"companion-en");
+            Render(englishChat.Board,734,556,"wow-chat-en");
             var englishPacks=new PacksWindow(voices);
             var englishCloud=new DoubaoWindow(voices,true);
             Render(englishPacks.Board,592,650,"voice-packs-en");
@@ -828,6 +852,7 @@ static class Verify
                 englishChat.AllowDatabase.IsChecked==true&&englishChat.AllowDatabase.Content.ToString()=="WoW DB"&&
                 englishPacks.Title.Contains("Voice packs")&&englishCloud.Title.Contains("Doubao")&&englishHud.HudTag.Text.StartsWith("StarTrail"),
                 "English UI across five views with database switch and unchanged game and voice identifiers");
+            RenderShell(english,"-en");
             englishHud.Close();englishPacks.Close();englishCloud.Close();englishChat.Finish();english.Close();
         }finally{Ui.English=false;}
         Pass(MainWindow.Example.Head.Contains("交付"),"switch back to Chinese");
@@ -840,6 +865,8 @@ static class Verify
         Pass(Lens.Read(repositioned,480,110)?.State?.Class=="战士","compact block offset preserved in 480x110 crop");
         Pass(Lens.Read(new byte[94*40*4],94,40)==null,"undersized crop rejected");
         await CompanionTests(window,independent.Decode()!);
+        RenderShell(window,"");
+        await GeneralTests();
         await AgentTests(independent);
         await CloudAudioTests();
         await Cloud3Tests();
@@ -921,15 +948,21 @@ static class Verify
             File.Exists(Path.Combine(folder,"PartyLevelGuide.toc.pre-startrail")),"idempotent Lens installer + backup");
         // Exercise D3D capture solely on our own fixture window, not on any user application.
         var probe=new Window{Width=320,Height=180,WindowStyle=WindowStyle.None,ResizeMode=ResizeMode.NoResize,ShowActivated=false,
-            ShowInTaskbar=false,Background=new SolidColorBrush(Color.FromRgb(30,133,200)),Title="StarTrail 本地捕获自测"};
+            Content=new Grid(),ShowInTaskbar=false,Background=new SolidColorBrush(Color.FromRgb(30,133,200)),Title="StarTrail 本地捕获自测"};
+        var firstPaint=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        probe.ContentRendered+=(_,_)=>firstPaint.TrySetResult();
         probe.Show();
         try{
-            await Task.Delay(200);
+            await firstPaint.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await Task.Delay(350);
             using var c=new Capture(new WindowInteropHelper(probe).Handle);
             var timer=new System.Windows.Threading.DispatcherTimer{Interval=TimeSpan.FromMilliseconds(40)};
             timer.Tick+=(_,_)=>probe.Background=new SolidColorBrush(Color.FromRgb(30,133,(byte)Random.Shared.Next(170,210)));
             timer.Start();
             var frame=await c.Read(default);
+            // A newly created DWM surface may initially be blank; await the animated fixture.
+            if(frame.Pixels[(frame.Width*(frame.Height/2)+frame.Width/2)*4]==0)
+                frame=await c.Read(default);
             int center=(frame.Width*(frame.Height/2)+frame.Width/2)*4;
             Pass(frame.Width>=270 && frame.Pixels[center]>130 && frame.Pixels[center+2]<90,"WGC live single-window + D3D pixel");
             var dpi=VisualTreeHelper.GetDpi(probe);

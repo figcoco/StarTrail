@@ -1,4 +1,11 @@
-StarTrail 1.6.1 — components and sources
+StarTrail 2.0.0 — components and sources
+
+Optional online services
+ChatGPT sign-in or user-configured OpenAI Chat Completions compatible endpoints.
+Web search: Exa MCP (https://mcp.exa.ai/mcp), Tavily (https://api.tavily.com)
+or Brave Search (https://api.search.brave.com). No API keys are distributed.
+Release metadata and edition-specific ZIPs: https://github.com/figcoco/StarTrail/releases
+Service terms, availability and charges depend on the selected service and account.
 
 Game reference data: 无限图鉴 (https://wuxianwow.com/), an unofficial player database.
 Optional read-only searches use https://wuxianwow.com/mcp. No database dump is bundled.

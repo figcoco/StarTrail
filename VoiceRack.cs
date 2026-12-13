@@ -14,7 +14,12 @@ record VoiceSettings(Timbre? Selected=null,string Piper="",List<Timbre>? Extras=
     bool ReadChat=true,bool Proactive=true,bool Shortcut=true,string InputName="",
     bool Continue=true,bool Improvise=true,bool PreferWindows=false,bool AllowState=true,bool AllowImage=true,bool CloudChatOnly=false,
     bool MeloDefaultApplied=false,bool AllowDatabase=true,
-    int InputGain=100,int PlaybackVolume=100,bool AutoLevel=true);
+    int InputGain=100,int PlaybackVolume=100,bool AutoLevel=true,int RoundLimit=6,bool Unlimited=false,bool AllowWeb=true)
+{
+    [System.Text.Json.Serialization.JsonIgnore]
+    public int Turns=>!Continue?1:Unlimited?int.MaxValue:Math.Clamp(RoundLimit,1,999);
+    public static int Remaining(int turns)=>turns==int.MaxValue?turns:Math.Max(0,turns-1);
+}
 
 // Scale this app's samples only. WaveOut device volume could affect other applications.
 sealed class AppVolume(ISampleProvider source,Func<int> readVolume):ISampleProvider
@@ -63,7 +68,10 @@ sealed class VoiceRack
         }catch{}
         if(test)return;
         try{Settings=Data.Read<VoiceSettings>(FileName,true)??new();}
-        catch{Warning=Ui.T("音色配置读取失败，已使用默认本机音色。");}
+        catch{
+            Settings=new(AllowImage:false,AllowState:false,AllowWeb:false,AllowDatabase:false,Shortcut:false,Continue:false,Improvise:false);
+            Warning=Ui.T("语音设置读取失败，已暂停对话工具和连续收音。");
+        }
         Settings=WithDefault(Settings,offline.Contains(LocalTts.Melo.Presets[0]));
         if(Settings.Selected!=null&&!Choices.Contains(Settings.Selected))Settings=Settings with {Selected=null};
     }

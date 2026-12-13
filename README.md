@@ -2,58 +2,54 @@
 
 **简体中文** · [English](README.en.md) · [使用手册](docs/guide-zh-CN.md) · [语音设置](Voices.md)
 
-《魔兽世界：无限》的 Windows 桌面向导。游戏插件把等级、坐标和任务进度显示成一小条彩色像素，星径在本机解码，按需规划接下来的任务。你也可以开麦问一件装备的出处，或让星径结合等级、职业和玩法推荐天赋。**只显示建议，不代替玩家操作游戏。**
+在 Windows 上边玩边聊。**通用游戏**模式可以看你选中的窗口、联网查攻略、语音问答和记住偏好；**魔兽世界：无限**模块在此基础上增加升级规划、任务进度、事件陪聊和无限图鉴。星径只提供建议，不操作游戏。
 
-## 下载 v1.6.1 · Windows x64
+## 下载 v2.0.0 · Windows x64
 
 | 选择版本 | 适合谁 |
 | --- | --- |
-| **[下载完整便携版 ZIP](https://github.com/figcoco/StarTrail/releases/download/v1.6.1/StarTrail-1.6.1-Portable-win-x64.zip)**（推荐，约 500 MiB） | 首次使用或换电脑。内置 .NET 运行时、SenseVoice 中文听写和 MeloTTS、Kokoro 本机语音 |
-| [下载轻量版 ZIP](https://github.com/figcoco/StarTrail/releases/download/v1.6.1/StarTrail-1.6.1-win-x64.zip)（约 16 MiB） | 已安装 [.NET 9 桌面运行时 x64](https://dotnet.microsoft.com/download/dotnet/9.0)。使用 Windows 中文语音组件，不含离线语音模型包 |
+| **[下载完整便携版 ZIP](https://github.com/figcoco/StarTrail/releases/download/v2.0.0/StarTrail-2.0.0-Portable-win-x64.zip)**（推荐，约 500 MiB） | 首次使用或换电脑。内置 .NET 运行时、SenseVoice 中文听写和 MeloTTS、Kokoro 本机语音 |
+| [下载轻量版 ZIP](https://github.com/figcoco/StarTrail/releases/download/v2.0.0/StarTrail-2.0.0-win-x64.zip)（约 16 MiB） | 已安装 [.NET 9 桌面运行时 x64](https://dotnet.microsoft.com/download/dotnet/9.0)。使用 Windows 中文语音组件，不含离线语音模型包 |
 
-两个版本都包含游戏插件。下载后**完整解压**，打开 `StarTrail.exe`。已有 1.2.1 版状态插件可继续使用。[更新说明与 SHA-256 校验值](https://github.com/figcoco/StarTrail/releases/tag/v1.6.1)
+两个版本都包含游戏插件。下载后**完整解压**，打开 `StarTrail.exe`。已有 1.2.1 版状态插件可继续使用。[更新说明与 SHA-256 校验值](https://github.com/figcoco/StarTrail/releases/tag/v2.0.0)
 
-![星径主面板：西部荒野三步演示路线](docs/images/dashboard.png)
+**从 1.x 升级：** 先关闭旧版，手动下载这次更新，解压到新目录。沿用当前 Windows 用户的设置、账号和记忆。2.0 起可在「设置 → 语言与更新」切换中英文和管理启动检查。发现 GitHub 新稳定版时，点「更新并重启」下载同类型 ZIP，核验大小、SHA-256 和版本，在原目录旁解压启动。旧目录保留，原有快捷方式请改指向新目录。
 
-## 先试一下
+![通用模式：联网搜索示例和可点击的来源](docs/images/companion.png)
 
-1. 启动 `StarTrail.exe`，点 **演示悬浮窗**。演示不需要游戏、账号或模型。右上角 **English / 简体中文** 可切换语言。确认后面板重开，本轮聊天清空，语言选择和已保存的设置、记忆保留。
-2. 点 **安装星径状态**，选择 `_forever_` 或 `_forever_\Interface\AddOns`，重启游戏并启用插件。也可以手动复制 [StarTrailState](StarTrailState) 目录。已有 1.2.1 插件可直接沿用，使用 `/ststate pos 0 0` 把数据条贴到左下角。
-3. 使用窗口或无边框模式，选择魔兽窗口并开始跟随。游戏在前台时，约每 4 秒处理一次左下角 480 × 110 区域。每次跟随读取都在本机完成，不会逐帧提交给模型。
-4. 需要 AI 时，点 **Continue with ChatGPT**，在浏览器登录并选择可用模型。以账号实际返回的权限和用量为准。**自动判断**和**订阅即兴搭话**默认开启，想只在提问时使用套餐可分别关闭。
-5. 在 **语音陪伴** 里打字，或先点 **测麦克风** 做本机测试。便携版默认使用本机 SenseVoice 中文听写和 MeloTTS 晴音；界面语言不会更换听写模型或翻译游戏内名词。启动时不会开麦。
+## 第一次使用
 
-| 快捷键 | 游戏前台时的操作 |
+1. 左下角打开 **设置 → 模型与账号**。可用已有 ChatGPT 连接，或选 API 服务商，填基础地址、模型 ID 和密钥。只为支持图片的模型打开图片输入。先测试，再点「保存并启用」。API、搜索和云语音各自计费，和 ChatGPT 套餐分开。
+2. 点「返回游戏」，选择 **通用游戏**。手动选游戏窗口，先用「本地预览」检查遮挡范围。通用模式不定时采集，也不要求安装插件。只聊天或查攻略可以不选窗口。
+3. 打字或点「说一句」。试试「看看我现在在哪」或「帮我联网查这个版本的攻略」。**设置 → 工具与搜索** 中可以分别关闭看图、联网搜索，或把默认的 Exa 公共 MCP 换成 Tavily / Brave（各需密钥）。
+4. **设置 → 语音与麦克风** 可以选设备、测麦、调增益和播放音量、换声音。连续对话默认 **6 轮**，第一句算一轮。可输入 **1–999**，按回车或离开输入框保存，或打开 **不限轮数**。关闭不限会恢复上次数字。手动停止、静音超时、切出游戏和星径、识别失败仍会结束对话；文字输入不会自动开麦。
+5. **设置 → 长期记忆** 可增删角色和偏好。用「记住我喜欢探索」「忘记探索」试试。切换游戏模式会清空本轮对话，不删除记忆。
+
+![语音、麦克风和连续对话轮数](docs/images/voice.png)
+
+## 模型连接
+
+[连接设置示例](docs/images/model.png) · [工具设置示例](docs/images/tools.png)
+
+支持 ChatGPT 订阅，以及兼容 OpenAI Chat Completions 的 API。预设包括 OpenAI、DeepSeek、Claude、Gemini、OpenRouter、通义千问、豆包方舟、Kimi、智谱、硅基流动、MiniMax、混元、千帆、Grok、Mistral、Groq、Together、Azure OpenAI、Ollama 和 LM Studio，另有自定义入口。
+
+- 按供应商实际开通的服务填写模型或部署 ID、区域地址。使用兼容接口而非厂商原生协议；实际可用的图片和工具能力取决于模型。远程地址需 HTTPS，本机回环可用 HTTP、可留空密钥。更换地址需重填密钥。
+- 测试连接只发简短文字，不测试视觉或工具。服务商各自保存一套配置。首次切到 API 时，魔兽自动规划和模型即兴搭话会关闭，如需使用可手动打开。
+
+## 魔兽模块
+
+切换为「魔兽世界：无限」，在「设置 → 魔兽设置」安装星径状态，选择 `_forever_` 或其中的 `Interface\AddOns`，重启游戏。游戏前台约每 4 秒在本机读取左下角 480 × 110 数据区，收齐任务日志后可按状态规划。游戏里用 `/ststate pos 0 0` 将数据块贴到左下角。
+
+![升级向导演示](docs/images/dashboard.png)
+
+[悬浮窗示例](docs/images/overlay.png) · 在对话中问「旋风之斧怎么拿」「33 级战士单人升级怎么点天赋」。图鉴工具按需查 [无限图鉴](https://wuxianwow.com/ai)，点击答案旁的来源核实。通用游戏模式没有这些专属能力。
+
+| 快捷键 | 作用 |
 | --- | --- |
-| `Ctrl + Alt + V` | 开始语音对话，再按取消。连续模式最多 6 轮 |
-| `Ctrl + Alt + R` | 根据最新状态文字规划 |
-| `Ctrl + Alt + G` | 发送所选游戏窗口的单次截图进行分析 |
-| `Ctrl + Alt + H` | 显示或隐藏悬浮窗，不停止跟随 |
-
-![星径悬浮窗示例](docs/images/overlay.png)
-
-## 麦克风与音量
-
-在 **语音陪伴** 里选择输入设备，点 **测麦克风** 看电平和本机听写结果。底部滑块即时生效，设置自动保存，既不调 Windows 总音量，也不调游戏音量。
-
-- **麦克风增益 0–300%**：100% 为原始输入。声音小可先试 125%，听到破音就调低。拖到 0% 会关麦，快捷键也不会重新开麦。
-- **自动增益**：默认开启，在听写前放大偏轻的声音。需要纯手动控制时关闭。
-- **播放音量 0–100%**：控制回复、路线、事件音和试听。0% 时保留字幕，新的朗读请求跳过合成。**还原** 将两项恢复到 100%，开启自动增益，保留所选设备和音色。
-
-## 查装备和天赋
-
-在 **语音陪伴 → 查图鉴** 打开查询。试问「旋风之斧的属性是什么，怎么拿？」「我的战士主要单人练级，按现在的等级，武器系下一步点什么？」或者「对比这两件装备，哪件更适合我？」
-
-![装备查询、可点击的来源和语音选项，示例对话](docs/images/companion.png)
-
-| 工具 | 何时使用 |
-| --- | --- |
-| `read_game_state` | 读所选游戏窗口的状态条。角色等级和职业可用于个性化推荐，但状态条不包含已穿装备和已点天赋 |
-| `capture_game_window` | 需要看装备提示框、天赋面板等画面时，最多一张。默认遮挡左下聊天区，其他区域依然可见 |
-| `search_wow` | 向[无限图鉴](https://wuxianwow.com/ai)按名称或 ID 查装备、任务、配方、NPC、副本、地图。明确匹配时再取详情，重名时保留候选 |
-| `lookup_talents` | 查职业天赋树、当前等级可用点数、解锁门槛和前置。告诉星径玩法和当前加点，或打开天赋页请它看图 |
-
-图鉴是非官方资料源。点击对话中的链接核对[装备](https://wuxianwow.com/item/6975)或[天赋](https://wuxianwow.com/talents/1)。模型只在你发起的对话中按需调用图鉴，每轮最多两次查询工具，单次搜索可能包含检索和取详情两个请求。主动陪聊和自动规划不会使用这些工具。图示来自测试模式，使用示例数据，不是实机角色记录。
+| `Ctrl + Alt + V` | 开始说话，再按停止 |
+| `Ctrl + Alt + G` | 通用模式请求看画面；魔兽模式主动看图规划 |
+| `Ctrl + Alt + H` | 显隐字幕和悬浮窗，不停止魔兽跟随 |
+| `Ctrl + Alt + R` | 魔兽专属，按状态文字规划 |
 
 ## 从源码构建
 
@@ -89,9 +85,10 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\release.ps1 -Verify -Pytho
 - 完整语音自检：再加 `-Portable -SpeechChecks`，需要系统中文语音。生成试听样本会花一些时间。
 - 图鉴联网测试（独立、可选）：在仓库根目录执行 `dotnet run -c Release -- --verify-db`。只查询示例装备和 33 级战士天赋，结果在 `obj\lookup.log`，不使用 ChatGPT 或个人角色信息。
 
-## 数据与依赖
+- `dotnet run -c Release -- --verify-web` 测试公开搜索和 GitHub 更新检查。打包加 `-Verify` 还会用对应 EXE 校验新 ZIP 的散列、解压结构和版本，不启动第二个实例。
 
-- 向导和对话会按功能把问题、状态文字、近期上下文、启用的相关记忆、工具结果或获准的游戏截图提交给模型。每次工具返回后需要继续请求模型。关掉对话看图不影响手动看图快捷键。
-- 图鉴请求仅包含工具查询字段（游戏名词、类别、ID、职业、等级、天赋系等），由桌面端调用 `wuxianwow.com`。麦克风原声不发送给模型。选择云端语音时，待朗读的文字交给语音服务。
-- 账号凭证、语音配置和记忆保存在 `%LOCALAPPDATA%\StarTrail`，由当前 Windows 用户加密。换电脑请重新登录。仓库不包含账号、录音、模型权重或第三方数据库副本。
-- 入口见 [Windows.cs](Windows.cs)，工具调度见 [GameAgent.cs](GameAgent.cs)，图鉴适配见 [WowDatabase.cs](WowDatabase.cs)，英文本地化见 [en.json](en.json)。第三方组件与来源见 [NOTICE.txt](NOTICE.txt) 和 [Licenses](Licenses)。
+## 数据与源码
+
+- 对话会把问题、近期上下文、启用的相关记忆和工具结果发往当前模型；每次工具返回都可能增加模型请求。每轮至多一张游戏截图、一次网页搜索。截图只取选定窗口，默认遮住左下方宽 36%、高 30%，其他区域仍可能有隐私。魔兽手动看图规划独立于对话权限。
+- 搜索服务收到模型生成的关键词，魔兽图鉴收到游戏词条、职业等参数。麦克风原声留在本机；云语音会收到待朗读文本。账号、密钥、语音配置和记忆在 `%LOCALAPPDATA%\StarTrail` 用当前 Windows 用户 DPAPI 加密，换机请重新配置。
+- [通用模块](Core/GameModule.cs) · [工具调度](Core/GameAgent.cs) · [魔兽模块](Modules/WoW) · [模型、联网与更新](Infrastructure) · [桌面入口](Windows.cs) · [本地化](en.json) · [依赖](NOTICE.txt) · [许可证](Licenses)

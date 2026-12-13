@@ -2,58 +2,54 @@
 
 [简体中文](README.md) · **English** · [Detailed guide (Chinese)](docs/guide-zh-CN.md) · [Voice packs (Chinese)](Voices.md)
 
-A Windows desktop companion for **魔兽世界：无限**, the Chinese WoW Forever client. A small Lua add-on displays a color strip containing your level, position and quest progress. StarTrail decodes it locally and can suggest a route, look up items and discuss talent choices. It displays advice, not game inputs.
+A Windows game companion. **Any game** supports on-demand screenshots of a selected window, web search, text and voice chat, and saved preferences. **WoW: Infinite** adds leveling guidance, quest tracking, event banter and a game database for the Chinese 魔兽世界：无限 client. StarTrail offers advice, not game inputs.
 
-## Download v1.6.1 · Windows x64
+## Download v2.0.0 · Windows x64
 
 | Edition | Which one should I use? |
 | --- | --- |
-| **[Download Portable ZIP](https://github.com/figcoco/StarTrail/releases/download/v1.6.1/StarTrail-1.6.1-Portable-win-x64.zip)** (recommended, ~500 MiB) | Best for a first install or a new PC. Includes the .NET runtime, SenseVoice Mandarin dictation and local MeloTTS and Kokoro voices |
-| [Download Lite ZIP](https://github.com/figcoco/StarTrail/releases/download/v1.6.1/StarTrail-1.6.1-win-x64.zip) (~16 MiB) | Requires the [.NET 9 Desktop Runtime x64](https://dotnet.microsoft.com/download/dotnet/9.0). Uses Windows Chinese speech components instead of bundled speech models |
+| **[Download Portable ZIP](https://github.com/figcoco/StarTrail/releases/download/v2.0.0/StarTrail-2.0.0-Portable-win-x64.zip)** (recommended, ~500 MiB) | Best for a first install or a new PC. Includes the .NET runtime, SenseVoice Mandarin dictation and local MeloTTS and Kokoro voices |
+| [Download Lite ZIP](https://github.com/figcoco/StarTrail/releases/download/v2.0.0/StarTrail-2.0.0-win-x64.zip) (~16 MiB) | Requires the [.NET 9 Desktop Runtime x64](https://dotnet.microsoft.com/download/dotnet/9.0). Uses Windows Chinese speech components instead of bundled speech models |
 
-Both editions include the game add-on. **Extract the entire ZIP**, then launch `StarTrail.exe`. Existing StarTrailState 1.2.1 installations still work. [Release notes and SHA-256 checksums](https://github.com/figcoco/StarTrail/releases/tag/v1.6.1)
+Both editions include the game add-on. **Extract the entire ZIP**, then launch `StarTrail.exe`. Existing StarTrailState 1.2.1 installations still work. [Release notes and SHA-256 checksums](https://github.com/figcoco/StarTrail/releases/tag/v2.0.0)
 
-![StarTrail dashboard showing a sample Westfall route](docs/images/dashboard-en.png)
+**Upgrading from 1.x?** Close the old app and extract this release manually into a new folder. Existing settings, sign-ins and memories stay with the same Windows account. From 2.0, go to **Settings → Language & updates** for English or Chinese and startup checks. When GitHub has a newer stable release, choose **Update & restart** to download the same edition, verify its size, SHA-256 and version, and launch from a new sibling folder. The old folder stays in place; point your shortcuts to the new one.
 
-## First run
+![Any game: web search with a clickable source, demo](docs/images/companion-en.png)
 
-1. Launch `StarTrail.exe` and click **English** in the upper right. Switching languages reopens the panel and clears the current chat, but keeps saved preferences and notes. **Demo overlay** works without WoW, an account or a model.
-2. Click **Install add-on** and select `_forever_` or `_forever_\Interface\AddOns`. Alternatively, copy [StarTrailState](StarTrailState) into AddOns. Restart WoW and enable it. Version 1.2.1 still works. Use `/ststate pos 0 0` to anchor the strip at the bottom left.
-3. Use a windowed or borderless client, select its window and start tracking. With WoW in front, StarTrail normally processes a 480 × 110 region every four seconds. These local reads are not sent to a model frame by frame.
-4. For AI features, select **Continue with ChatGPT** and sign in through your browser. Available models and usage depend on what your account grants. Disable **Auto-plan** and **AI banter** if you only want on-demand requests.
-5. Open **Companion** and type, or try **Test mic**. The portable edition includes CPU-based SenseVoice Mandarin dictation and MeloTTS by default. English changes the UI, not the speech recognition language, game data or Chinese memory commands. The microphone does not start on launch.
+## Getting started
 
-| Shortcut in WoW | Action |
+1. Open **Settings → Models & accounts** at the bottom left. Sign in with ChatGPT or choose an API provider and enter a base URL, model ID and key. Enable images only for models that accept them. Test the connection, then **Save and use**. Model APIs, search and cloud speech are billed separately from ChatGPT.
+2. Go back to **Any game**. Select the game window manually and preview it locally to check the mask. No plug-in or periodic capture is needed. Text chat and web search also work without a selected window.
+3. Type or click Talk. Try “What can you see on my screen?” or “Search for a beginner guide for this version.” **Tools & search** lets you disable either tool and switch from public Exa MCP to Tavily or Brave with your own search key.
+4. In **Voice & microphone**, select a mic, test dictation, change gain, playback volume and voice. Conversation defaults to **6 turns**, counting the initial utterance. Enter **1–999** and press Enter or leave the field, or enable **Unlimited turns**. Turning it off restores the previous number. Stop, silence timeout, recognition failure or switching away from both the game and StarTrail still ends the conversation. Typing never opens the mic. The bundled speech setup is optimized for Mandarin.
+5. Use **Memory** to manage notes and character aliases. Changing game mode clears the current conversation, not saved notes.
+
+![Voice settings and adjustable conversation limit](docs/images/voice-en.png)
+
+## Model connections
+
+[Model settings](docs/images/model-en.png) · [Tool settings](docs/images/tools-en.png)
+
+Alongside ChatGPT, use **OpenAI Chat Completions-compatible** endpoints. Presets include OpenAI, DeepSeek, Claude, Gemini, OpenRouter, Qwen, Doubao Ark, Kimi, Zhipu, SiliconFlow, MiniMax, Hunyuan, Qianfan, Grok, Mistral, Groq, Together, Azure OpenAI, Ollama, LM Studio and a custom entry.
+
+- Enter the model or deployment ID and regional base URL available on your account. Use a compatible endpoint, not a provider-specific native protocol. Tool reliability and image input depend on the model. Remote endpoints require HTTPS. Local loopback permits HTTP and an empty key. Changing the address requires re-entering the key.
+- Testing sends a short text request, not an image or a tool call. One configuration is saved per provider. Switching to an API disables automatic WoW planning and AI event banter until you opt in again.
+
+## WoW module
+
+Select **WoW: Infinite**. In **Settings → WoW settings**, install StarTrailState into `_forever_` or its `Interface\AddOns` folder, then restart WoW. In the foreground, tracking samples the bottom-left 480 × 110 area locally about every four seconds. Planning waits for the complete quest log. Type `/ststate pos 0 0` to align the stripe to the bottom-left corner.
+
+![Demo leveling route](docs/images/dashboard-en.png)
+
+[Overlay example](docs/images/overlay-en.png) · Ask about gear or talent choices and check the linked [unofficial database](https://wuxianwow.com/ai) sources. These game-specific features are absent in Any game mode.
+
+| Shortcut | Action |
 | --- | --- |
-| `Ctrl + Alt + V` | Talk or cancel. Continuous mode allows up to six turns |
-| `Ctrl + Alt + R` | Plan from current state text |
-| `Ctrl + Alt + G` | Send one image of the selected game window for planning |
-| `Ctrl + Alt + H` | Toggle the overlay without stopping tracking |
-
-![Sample in-game overlay](docs/images/overlay-en.png)
-
-## Microphone and volume
-
-In **Companion**, select a microphone and use **Test mic** to check levels and local dictation. The bottom controls apply immediately and save automatically without affecting Windows or game volume.
-
-- **Mic gain (0–300%)** defaults to 100%. Try 125% if quiet; lower it if audio clips. At 0%, the mic closes and the shortcut cannot reopen it.
-- **Auto gain** boosts quiet speech before dictation. Turn it off for manual control only.
-- **Playback (0–100%)** controls replies, route narration, event clips and previews. At zero, captions remain visible and new synthesis requests are skipped. **Reset** restores both levels to 100% and turns auto gain on without changing your device or voice.
-
-## Gear and talent questions
-
-Enable **Companion → WoW DB**. Try “What does 旋风之斧 give me, and where do I get it?” or “What should my warrior take next for solo leveling at my current level?”
-
-![Example talent lookup and source link in the companion panel](docs/images/companion-en.png)
-
-| Tool | Input and scope |
-| --- | --- |
-| `read_game_state` | Reads the selected game window’s strip. It includes class and level, not currently equipped gear or learned talents |
-| `capture_game_window` | At most one screenshot per turn. The lower-left chat area is masked by default; the rest remains visible |
-| `search_wow` | Finds items, quests, recipes, NPCs, instances and maps by Chinese name or ID. Retrieves details for a clear match or returns candidates |
-| `lookup_talents` | Looks up class trees, point budgets, gates and prerequisites. Describe your build or show the talent panel for more specific advice |
-
-[无限图鉴](https://wuxianwow.com/ai) is an unofficial database. Open the source link in chat to verify an [item](https://wuxianwow.com/item/6975) or a [talent tree](https://wuxianwow.com/talents/1). Database tools share a two-call budget per user turn; one tool call may perform both search and fetch. Automatic planning and proactive banter do not call these tools. Screenshots show the actual app with simulated data and sample replies.
+| `Ctrl + Alt + V` | Start talking; press again to stop |
+| `Ctrl + Alt + G` | Ask to see the screen in Any game; plan from a screenshot in WoW |
+| `Ctrl + Alt + H` | Show/hide the overlay without stopping WoW tracking |
+| `Ctrl + Alt + R` | WoW only: plan from text state |
 
 ## Build locally
 
@@ -90,9 +86,10 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\release.ps1 -Verify -Pytho
 - Add `-Portable -SpeechChecks` for additional speech tests with Windows Chinese voices. Generating the sample WAVs takes time.
 - Optional live database check: `dotnet run -c Release -- --verify-db` from the repository root. It queries a sample item and a level 33 warrior tree, writing `obj\lookup.log` without using ChatGPT or character information.
 
+- `dotnet run -c Release -- --verify-web` exercises public search and GitHub checks. With `-Verify` each packaged EXE also checks its ZIP digest, extraction layout and version without launching a second copy.
+
 ## Data and source layout
 
-- Depending on the feature, the model receives the question, game state, recent context, enabled relevant notes, tool results or permitted screenshots. Each tool round requires a follow-up model request. The chat screenshot toggle is separate from manual visual planning.
-- Only database query fields (such as a game term, ID, category, class, level and tree) go to `wuxianwow.com` from the desktop client. Raw microphone audio is not sent to the chat model. Optional cloud speech sends the text to be read to the speech provider.
-- Credentials, voice settings and memory are encrypted for the current Windows user under `%LOCALAPPDATA%\StarTrail`. Sign in again on each machine. No accounts, recordings, weights or database dumps are shipped in this repository.
-- See [Windows.cs](Windows.cs) for startup, [GameAgent.cs](GameAgent.cs) for tool dispatch, [WowDatabase.cs](WowDatabase.cs) for the database adapter and [en.json](en.json) for English resources. See [NOTICE.txt](NOTICE.txt) and [Licenses](Licenses) for third-party components and references.
+- Your selected model receives the question, recent context, enabled relevant memories and tool results. Each tool round can add a model request. Limit: one screenshot and one web search per user turn. Only the selected window is captured. The default mask covers 36% of its width and 30% of its height at the lower left; other areas may still contain personal data. Manual WoW screenshot planning is separate from chat permissions.
+- Search services receive model-generated keywords. WoW database calls include game queries such as item names and classes. Mic audio stays local. Cloud speech receives text to read. Accounts, keys, voice settings and memories use Windows current-user DPAPI under `%LOCALAPPDATA%\StarTrail`. Configure them again on another computer.
+- [Core](Core/GameModule.cs) · [Tool loop](Core/GameAgent.cs) · [WoW module](Modules/WoW) · [API, search & updates](Infrastructure) · [Desktop entry](Windows.cs) · [Localization](en.json) · [Dependencies](NOTICE.txt) · [Licenses](Licenses)

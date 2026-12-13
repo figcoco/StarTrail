@@ -5,7 +5,7 @@ using System.Windows.Media;
 
 namespace StarTrail;
 
-public partial class CompanionWindow:Window
+public partial class CompanionPanel:UserControl
 {
     readonly MainWindow host;
     readonly VoiceRack rack;
@@ -19,9 +19,10 @@ public partial class CompanionWindow:Window
     bool setting,shutdown,sending,improvising,voiceTurn,pausedImprov;
     int generation;
     static long Seconds=>Environment.TickCount64/1000;
+    internal bool VoiceActive=>ear.Listening||voiceTurn;
     internal bool Engaged=>ear.Listening||sending;
-    bool VoiceFocus=>IsActive||host.IsActive||host.InGame;
-    internal CompanionWindow(MainWindow parent,VoiceRack voices)
+    bool VoiceFocus=>host.IsActive||host.InGame;
+    internal CompanionPanel(MainWindow parent,VoiceRack voices)
     {
         host=parent;rack=voices;
         InitializeComponent();
@@ -33,13 +34,90 @@ public partial class CompanionWindow:Window
             Meter.Width=0;MeterText.Text=Ui.T("峰值 ")+ear.Peak;
             Mic.Content=Ui.T("取消听写");Report(Ui.Pick($"麦克风已关闭，{ear.EngineName} 正在本机听写…",$"Mic off. {ear.EngineName} is transcribing locally…"));
         };
-        MaxHeight=Math.Max(MinHeight,SystemParameters.WorkArea.Height);
         SyncSettings();
+        SearchEngine.ItemsSource=new[]{"Exa","Tavily","Brave"};
+        SearchEngine.SelectedItem=host.Connection.Search;
+        ShowPage("chat");
         Gain.ValueChanged+=(_,_)=>LevelsChanged();
         Volume.ValueChanged+=(_,_)=>LevelsChanged();
         AutoLevel.Click+=(_,_)=>LevelsChanged();
         saveLevels.Tick+=(_,_)=>FlushLevels();
-        Closing+=(_,e)=>{FlushLevels();if(!shutdown){e.Cancel=true;Stop();Hide();}};
+    }
+    internal void ShowPage(string page)
+    {
+        if(page!="voice")CommitRounds();
+        if(page!="tools")SearchKey.Clear();
+        ChatPage.Visibility=VisibleIf(page=="chat");
+        MemoryPage.Visibility=VisibleIf(page=="memory");
+        AudioPage.Visibility=VisibleIf(page=="voice");
+        ToolPage.Visibility=VisibleIf(page=="tools");
+        foreach(var item in new FrameworkElement[]{AllowDatabase,AllowState,Proactive,AutoTalk,EventNote})
+            item.Visibility=VisibleIf(!host.General);
+    }
+    static Visibility VisibleIf(bool on)=>on?Visibility.Visible:Visibility.Collapsed;
+    void SyncRounds()
+    {
+        var s=rack.Settings;
+        ContinueTalk.IsChecked=s.Continue;
+        Unlimited.IsChecked=s.Unlimited;
+        Unlimited.IsEnabled=s.Continue;
+        Rounds.IsEnabled=s.Continue&&!s.Unlimited;
+        Rounds.Text=Math.Clamp(s.RoundLimit,1,999).ToString();
+        ConversationMode.Text=!s.Continue?Ui.T("单轮对话"):s.Unlimited?Ui.T("连续对话 · 不限轮数"):
+            Ui.Pick($"连续对话 · 最多 {s.Turns} 轮",$"Conversation · Up to {s.Turns} turns");
+    }
+    void RoundsKey(object sender,KeyEventArgs e)
+    {
+        if(e.Key==Key.Enter){e.Handled=true;CommitRounds();Rounds.SelectAll();}
+    }
+    void RoundsLostFocus(object sender,RoutedEventArgs e)=>CommitRounds();
+    internal void CommitRounds()
+    {
+        if(setting||shutdown||!Rounds.IsEnabled)return;
+        if(!int.TryParse(Rounds.Text,System.Globalization.NumberStyles.None,null,out var n)||n is <1 or >999){
+            SyncRounds();HintText(Ui.T("请输入 1 到 999 的整数，已保留原值。"));return;
+        }
+        if(n==rack.Settings.RoundLimit){SyncRounds();return;}
+        Guard(()=>{
+            if(Engaged)Stop();
+            rack.Change(rack.Settings with{RoundLimit=n});
+            SyncRounds();HintText(ConversationMode.Text);
+        });
+    }
+    string SavedSearchKey=>SearchEngine.SelectedItem switch{"Brave"=>host.Connection.Brave,"Tavily"=>host.Connection.Tavily,_=>""};
+    void SearchChanged(object sender,SelectionChangedEventArgs e)=>SearchForm();
+    void SearchForm()
+    {
+        bool key=SearchEngine.SelectedItem is "Tavily" or "Brave";
+        SearchKey.Clear();
+        SearchKey.Visibility=ForgetSearch.Visibility=VisibleIf(key);
+        ForgetSearch.IsEnabled=SavedSearchKey!="";
+        SearchNote.Text=!key?Ui.T("Exa 公共 MCP · 免填密钥，有服务限额。"):SavedSearchKey==""?"API Key":Ui.T("已保存密钥。留空沿用，输入新密钥替换。");
+    }
+    void ApplySearch(object sender,RoutedEventArgs e)=>SaveSearch(false);
+    void RemoveSearch(object sender,RoutedEventArgs e)=>SaveSearch(true);
+    void SaveSearch(bool remove)=>Guard(()=>{
+        string provider=(string)SearchEngine.SelectedItem;
+        string key=SearchKey.Password.Trim();
+        if(key=="")key=SavedSearchKey;
+        if(remove)key="";
+        else if(provider!="Exa"&&(key==""||key.Length>4096||key.Any(c=>c<'!'||c>'~'))){
+            HintText(Ui.T("请在工具与搜索中设置搜索密钥。"));return;
+        }
+        var old=host.Connection;
+        var next=old with{Search=remove?(old.Search==provider?"Exa":old.Search):provider,
+            Tavily=provider=="Tavily"?key:old.Tavily,Brave=provider=="Brave"?key:old.Brave};
+        host.SaveConnection(next);
+        SearchEngine.SelectedItem=next.Search;SearchForm();
+        HintText(Ui.T("网页搜索服务")+" · "+next.Search);
+    });
+    void ScreenClick(object sender,RoutedEventArgs e)=>AskScreen();
+    internal async void AskScreen()
+    {
+        if(Engaged||host.RequestBusy)return;
+        if(!host.CanSee){Report(Ui.T("请选择支持图片的模型。"));return;}
+        if(!rack.Settings.AllowImage){Report(Ui.T("请先在工具与搜索中允许看图。"));return;}
+        await Submit(Ui.Pick("请调用截图工具看看当前游戏画面，告诉我你看到了什么。","Use the screenshot tool to describe the current game screen."),0);
     }
     void ShowLevels()
     {
@@ -72,7 +150,7 @@ public partial class CompanionWindow:Window
         LevelsChanged();
         HintText(Ui.T("已还原麦克风增益和播放音量。"));
     }
-    internal void Finish(){shutdown=true;Stop();Close();}
+    internal void Finish(){CommitRounds();FlushLevels();shutdown=true;Stop();}
     internal void Attach(string key,MemoryBook? fixture=null)
     {
         if(identity==key)return;
@@ -82,11 +160,16 @@ public partial class CompanionWindow:Window
         catch{HintText(Ui.T("记忆读取失败。请检查当前用户的数据文件。"));}
         RefreshMemory();ResetChat();
         HintText(rack.Warning??(book==null?Ui.T("记忆读取失败，已停用。"):Ui.T("麦克风已关闭  ·  点「说一句」，停顿后自动发送。")));
-        AccountLabel.Text=key=="offline"?Ui.T("离线  /  本地记忆与事件"):Ui.T("ChatGPT  /  共用主面板模型");
+        AccountLabel.Text=key=="offline"?Ui.T("离线  /  本地记忆与事件"):host.Connection.Active;
     }
-    void ResetChat()
+    internal void ResetChat()
     {
         dialogue.Clear();Chat.Children.Clear();host.Caption("");
+        if(host.General){
+            Line(Ui.T("星径"),Ui.T("今天玩什么？告诉我游戏名，或者选好窗口，让我看看你的画面。"));
+            Line(Ui.T("提示"),Ui.T("试试问「帮我搜一下这个版本的新手攻略」。查到的资料会附上来源。"));
+            return;
+        }
         Line(Ui.T("星径"),Ui.T("我在。想聊聊今天的目标，还是看看手头哪个任务顺路？"));
         Line(Ui.T("提示"),book?.Enabled==true?Ui.T("试试说「下一步去哪？」或「记住我喜欢和朋友双人升级」。"):Ui.T("说「下一步去哪？」试试。打开长期记忆后可手动保存偏好。"));
     }
@@ -103,9 +186,10 @@ public partial class CompanionWindow:Window
     }
     internal void HintText(string text){Hint.Text=text;Hint.ToolTip=text;}
     internal void TraceTool(string text){Line(Ui.T("工具 · 本轮"),text);Report(text);}
-    internal void Reference(string url)
+    internal void Reference(string url,string? title=null)
     {
-        var link=new System.Windows.Documents.Hyperlink(new System.Windows.Documents.Run(Ui.T("无限图鉴 · ")+url)){Foreground=(Brush)FindResource("Mint")};
+        if(!WebSearch.Link(url))return;
+        var link=new System.Windows.Documents.Hyperlink(new System.Windows.Documents.Run(title==null?Ui.T("无限图鉴 · ")+url:title+"  ·  "+new Uri(url).Host)){Foreground=(Brush)FindResource("Mint")};
         link.Click+=(_,_)=>Guard(()=>Data.Browse(url));
         Chat.Children.Add(new TextBlock(link){Margin=new Thickness(0,0,0,12),TextWrapping=TextWrapping.Wrap});
         Scroll.ScrollToEnd();
@@ -127,7 +211,8 @@ public partial class CompanionWindow:Window
         Inputs.SelectedItem=rack.Settings.InputName==""?devices[0]:devices.FirstOrDefault(d=>d.Label==rack.Settings.InputName);
         Voices.ItemsSource=rack.Choices.ToArray();Voices.SelectedItem=rack.Active;
         ReadChat.IsChecked=rack.Settings.ReadChat;Proactive.IsChecked=rack.Settings.Proactive;Shortcut.IsChecked=rack.Settings.Shortcut;
-        ContinueTalk.IsChecked=rack.Settings.Continue;
+        SyncRounds();
+        AllowWeb.IsChecked=rack.Settings.AllowWeb;
         AllowState.IsChecked=rack.Settings.AllowState;AllowImage.IsChecked=rack.Settings.AllowImage;
         AllowDatabase.IsChecked=rack.Settings.AllowDatabase;
         AutoTalk.IsChecked=rack.Settings.Proactive&&rack.Settings.Improvise&&!pausedImprov;
@@ -139,8 +224,8 @@ public partial class CompanionWindow:Window
     }
     void PermissionsChanged(object sender,RoutedEventArgs e)=>Guard(()=>{
         if(Engaged)Stop();
-        rack.Change(rack.Settings with {AllowState=AllowState.IsChecked==true,AllowImage=AllowImage.IsChecked==true,AllowDatabase=AllowDatabase.IsChecked==true});
-        HintText(Ui.T("仅影响你发起的对话。关闭看图后仍可按 Ctrl + Alt + G 手动发送。"));
+        rack.Change(rack.Settings with {AllowWeb=AllowWeb.IsChecked==true,AllowState=AllowState.IsChecked==true,AllowImage=AllowImage.IsChecked==true,AllowDatabase=AllowDatabase.IsChecked==true});
+        HintText(Ui.T("对话工具权限已保存。"));
     });
     void RecognizerChanged(object sender,SelectionChangedEventArgs e)
     {
@@ -176,6 +261,11 @@ public partial class CompanionWindow:Window
         if(sender==Proactive){camp.Reset();pausedImprov=false;AutoTalk.IsChecked=rack.Settings.Proactive&&rack.Settings.Improvise;if(improvising)Stop();}
         if(sender==ReadChat||sender==Shortcut)Stop();
     });
+    internal void PauseImprov()
+    {
+        rack.Change(rack.Settings with{Improvise=false});
+        AutoTalk.IsChecked=false;
+    }
     void ImprovChanged(object sender,RoutedEventArgs e)=>Guard(()=>
     {
         pausedImprov=false;
@@ -206,12 +296,12 @@ public partial class CompanionWindow:Window
     void DoubaoClick(object sender,RoutedEventArgs e)
     {
         Stop();
-        new DoubaoWindow(rack){Owner=this}.ShowDialog();
+        new DoubaoWindow(rack){Owner=host}.ShowDialog();
         SyncSettings();VoiceHint();
     }
     void PacksClick(object sender,RoutedEventArgs e)
     {
-        Stop();new PacksWindow(rack){Owner=this}.ShowDialog();
+        Stop();new PacksWindow(rack){Owner=host}.ShowDialog();
         SyncSettings();VoiceHint();
     }
     async void PreviewClick(object sender,RoutedEventArgs e)=>await PreviewVoice();
@@ -258,7 +348,7 @@ public partial class CompanionWindow:Window
         Stop();
         var entry=new TextBox{MaxLength=limit,Style=(Style)FindResource("Entry")};
         var save=new Button{Content=Ui.T("保存"),IsDefault=true,Style=(Style)FindResource("Primary"),Margin=new Thickness(0,14,0,0)};
-        var dialog=new Window{Owner=this,Title=title,WindowStartupLocation=WindowStartupLocation.CenterOwner,ResizeMode=ResizeMode.NoResize,
+        var dialog=new Window{Owner=host,Title=title,WindowStartupLocation=WindowStartupLocation.CenterOwner,ResizeMode=ResizeMode.NoResize,
             Background=Background,Width=418,SizeToContent=SizeToContent.Height,FontFamily=FontFamily,
             Content=new StackPanel{Margin=new Thickness(20),Children={entry,save}}};
         save.Click+=(_,_)=>dialog.DialogResult=true;
@@ -277,7 +367,7 @@ public partial class CompanionWindow:Window
     void Forget(object sender,RoutedEventArgs e)=>Guard(()=>{
         if(book==null)return;
         Stop();
-        if(MessageBox.Show(this,Ui.T("清空「")+book.Current+Ui.T("」的全部记忆及当前对话？"),Ui.T("确认清空"),MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)!=MessageBoxResult.Yes)return;
+        if(MessageBox.Show(host,Ui.T("清空「")+book.Current+Ui.T("」的全部记忆及当前对话？"),Ui.T("确认清空"),MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)!=MessageBoxResult.Yes)return;
         book.Clear();RefreshMemory();ResetChat();HintText(Ui.T("已清空这个角色的记忆。"));
     });
     internal void Stop()
@@ -292,11 +382,11 @@ public partial class CompanionWindow:Window
     void ContinueChanged(object sender,RoutedEventArgs e)=>Guard(()=>
     {
         Stop();
-        rack.Change(rack.Settings with {Continue=ContinueTalk.IsChecked==true});
+        rack.Change(rack.Settings with {Continue=ContinueTalk.IsChecked==true,Unlimited=Unlimited.IsChecked==true});
+        SyncRounds();
         if(ContinueTalk.IsChecked==true)HintText(Ui.T("点说一句开始；回答后自动开麦，建议戴耳机。"));
     });
     void ClearChat(object sender,RoutedEventArgs e){Stop();ResetChat();Draft.Text="";}
-    void CloseClick(object sender,RoutedEventArgs e)=>Close();
     void UpdateControls()
     {
         Mic.Content=ear.Capturing?Ui.T("说完了"):ear.Listening?Ui.T("取消听写"):sending?Ui.T("停止回复"):Ui.T("说一句");
@@ -312,17 +402,17 @@ public partial class CompanionWindow:Window
     internal void Hotkey()
     {
         if(Engaged){Stop();return;}
-        if(host.InGame&&rack.Settings.Shortcut)StartListening(ContinueTalk.IsChecked==true?6:1);
+        if(host.InGame&&rack.Settings.Shortcut)StartListening(rack.Settings.Turns);
     }
     void TalkClick(object sender,RoutedEventArgs e)
     {
-        if(ear.Capturing)ear.Finish();else if(Engaged)Stop();else StartListening(ContinueTalk.IsChecked==true?6:1);
+        if(ear.Capturing)ear.Finish();else if(Engaged)Stop();else StartListening(rack.Settings.Turns);
     }
     void StartListening(int turns,bool followUp=false)
     {
         if(!VoiceFocus||shutdown)return;
         if(ear.InputGain==0){Report(Ui.T("麦克风已静音，请调高麦克风增益。"));return;}
-        if(host.RequestBusy&&turns>=0){Report(Ui.T("订阅请求进行中，请稍后再说。"));return;}
+        if(host.RequestBusy&&turns>=0){Report(Ui.T("模型正在处理另一项请求。"));return;}
         if(Inputs.SelectedIndex<0){Report(Ui.T("所选麦克风已断开，请在陪伴面板中重选。"));return;}
         Stop();
         var id=generation;
@@ -334,7 +424,7 @@ public partial class CompanionWindow:Window
                 if(turns<0){
                     string msg=(text==null?error:Ui.T("听到：")+text+(error==null?"":Ui.T("（识别把握较低）")))??Ui.T("没有收到文字。");
                     Line(Ui.T("麦克风测试 · ")+ear.EngineName+Ui.T(" · 仅本机"),msg);
-                    HintText(Ui.Pick($"本地测试结束 · 峰值 {ear.Peak} · 未发送到模型",$"Local test · Peak {ear.Peak} · Nothing sent"));
+                    HintText(msg+" · "+Ui.Pick($"本地测试结束 · 峰值 {ear.Peak} · 未发送到模型",$"Local test · Peak {ear.Peak} · Nothing sent"));
                     return;
                 }
                 if(error!=null){
@@ -391,7 +481,7 @@ public partial class CompanionWindow:Window
         try{
             Line(Ui.T("你"),text);
             if(book==null&&Regex.IsMatch(text,"记住|忘记|清空记忆|查看记忆"))throw new Notice(Ui.T("记忆库不可用，未发送指令。"));
-            var answer=book?.Command(text,host.FreshScene);
+            var answer=book?.Command(text,host.FreshScene,host.General);
             bool privateCommand=answer!=null;
             if(answer!=null){
                 RefreshMemory();dialogue.Clear();
@@ -400,12 +490,12 @@ public partial class CompanionWindow:Window
             }else{
                 Report(Ui.T("星径正在想  ·  ")+Dialogue.Short(text,46));
                 if(VoiceFocus)rack.PrepareReply();
-                var response=await host.Chat(text,book?.Context(text)??"",dialogue.Recent);
+                var response=await host.Chat(text,book?.Context(text,host.General)??"",dialogue.Recent);
                 if(id!=generation)return;
                 answer=Dialogue.Short(Dialogue.Clean(response.Text),180);
                 if(answer=="")throw new Notice(Ui.T("没有收到回复。"));
                 dialogue.Add(Ui.T("你"),text);dialogue.Add(Ui.T("星径"),answer);
-                HintText(Ui.T("已回复  ·  ")+(response.Tokens==null?Ui.T("使用订阅"):$"{response.Tokens} tokens"));
+                HintText(Ui.T("已回复  ·  ")+(response.Tokens==null?host.Connection.Active:$"{response.Tokens} tokens"));
             }
             var error=await PresentReply(answer,rack.Settings.ReadChat&&VoiceFocus,privateCommand:privateCommand);
             if(id!=generation)return;
@@ -417,7 +507,7 @@ public partial class CompanionWindow:Window
         }finally{
             if(id==generation){
                 sending=voiceTurn=false;UpdateControls();camp.Quiet(Seconds);
-                if(resume&&VoiceFocus)StartListening(turns-1,true);
+                if(resume&&VoiceFocus)StartListening(VoiceSettings.Remaining(turns),true);
             }
         }
     }
@@ -433,7 +523,7 @@ public partial class CompanionWindow:Window
     }
     internal async void Observe(Scene scene)
     {
-        if(!rack.Settings.Proactive||!host.InGame)return;
+        if(host.General||!rack.Settings.Proactive||!host.InGame)return;
         var r=camp.Observe(scene,Seconds,!Engaged&&!rack.Busy&&!host.RequestBusy);
         if(r==null)return;
         if(AutoTalk.IsChecked==true&&host.CanImprovise&&rack.Settings.Clips?.ContainsKey(r.Kind)!=true&&TakeImprov()){
@@ -445,7 +535,7 @@ public partial class CompanionWindow:Window
                 rack.PrepareReply(cue:true);
                 var reply=await host.Chat(prompt,book?.Context(topic)??"",dialogue.Recent,automatic:true);
                 if(!string.IsNullOrWhiteSpace(reply.Text))r=r with {Text=Dialogue.Short(Dialogue.Clean(reply.Text),90)};
-                HintText(Ui.T("订阅即兴搭话")+(reply.Tokens==null?"":$" · {reply.Tokens} tokens"));
+                HintText(Ui.T("AI 即兴搭话")+(reply.Tokens==null?"":$" · {reply.Tokens} tokens"));
             }catch(Exception){if(id==generation){pausedImprov=true;AutoTalk.IsChecked=false;HintText(Ui.T("即兴搭话已暂停，继续使用本地对白。"));}}
             finally{if(id==generation){sending=improvising=false;UpdateControls();}}
             if(id!=generation||!host.CanImprovise||host.FreshScene?.Key!=scene.Key)return;

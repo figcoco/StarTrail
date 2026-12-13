@@ -60,4 +60,9 @@ Copy-Item -LiteralPath Licenses -Destination $out -Recurse -Force
 Copy-Item -LiteralPath docs -Destination $out -Recurse -Force
 $package = "$out.zip"
 Compress-Archive -LiteralPath $out -DestinationPath $package -CompressionLevel Optimal -Force
+if ($Verify) {
+    & (Join-Path $out 'StarTrail.exe') --verify-package | Out-Host
+    if ($LASTEXITCODE) { Get-Content verify.error; throw 'Updater package check failed' }
+    Get-Content "obj\$dest.zip.log"
+}
 Get-FileHash -LiteralPath $package

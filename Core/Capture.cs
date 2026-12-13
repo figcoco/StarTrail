@@ -22,15 +22,18 @@ record GameWindow(nint Handle,int Pid,string Name)
     [StructLayout(LayoutKind.Sequential)] internal struct Rect { public int Left,Top,Right,Bottom; }
     public bool Visible => IsWindowVisible(Handle) && !IsIconic(Handle) && GetWindowThreadProcessId(Handle,out uint id)>0 && id==Pid;
     public bool Foreground => GetForegroundWindow()==Handle && Visible;
-    public static List<GameWindow> All()
+    public static List<GameWindow> All(IGameModule module)
     {
         var list=new List<GameWindow>();
         foreach(var p in Process.GetProcesses()) using(p)
         {
             try {
-                if(!Regex.IsMatch(p.ProcessName,@"^Wow(?:Classic|Forever|B|T|ClassicT|ClassicB|ClassicEra|ClassicEraT|ClassicEraB|CN)?(?:-64)?$",RegexOptions.IgnoreCase)) continue;
+                if(p.Id==Environment.ProcessId||!module.Accepts(p.ProcessName))continue;
                 var h=p.MainWindowHandle;
-                if(h!=0 && IsWindowVisible(h)) list.Add(new(h,p.Id,$"{p.ProcessName}  ·  {p.Id}"));
+                if(h==0||!IsWindowVisible(h))continue;
+                string title=module.TracksQuests?"":Dialogue.Short(p.MainWindowTitle,54);
+                if(title==""&&!module.TracksQuests)continue;
+                list.Add(new(h,p.Id,(title==""?"":title+"  ·  ")+$"{p.ProcessName}  ·  {p.Id}"));
             } catch(Exception e) when(e is InvalidOperationException or System.ComponentModel.Win32Exception or NotSupportedException){}
         }
         return list;
