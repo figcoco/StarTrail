@@ -14,7 +14,9 @@ if ($Verify) {
         }
     }
 }
-$version=([xml](Get-Content StarTrail.csproj -Raw -Encoding UTF8)).Project.PropertyGroup.Version
+$project=[xml](Get-Content StarTrail.csproj -Raw -Encoding UTF8)
+$version=$project.SelectSingleNode('/Project/PropertyGroup/Version').InnerText.Trim()
+if ($version -notmatch '^\d+\.\d+\.\d+$') { throw 'Invalid release version' }
 $dest = if ($Portable) { "StarTrail-$version-Portable-win-x64" } else { "StarTrail-$version-win-x64" }
 $out = Join-Path $PSScriptRoot "artifacts\$dest"
 $bundled = $Portable.IsPresent.ToString().ToLowerInvariant()
