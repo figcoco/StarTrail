@@ -32,9 +32,9 @@ static partial class Verify
         var rows=library.Read(67,100);
         Pass(rows.Count==67&&rows[0].Voice&&rows[0].Links.Single().Title=="Map"&&rows[32].Question=="step 32"&&
             rows[^1].Answer=="reply 66"&&library.Read(34,4)[0].Question=="step 30","restore text, voice and public references across encrypted pages");
-        Pass(library.Recall("which sapphire?").Contains("blue trail")&&library.Recall("unrelated")=="","earlier relevant turn recalled locally");
+        Pass(library.Recall("which sapphire?",3).Contains("blue trail")&&library.Recall("unrelated",3)=="","earlier relevant turn recalled locally");
         library.New();
-        Pass(library.List.Count()==2&&library.Active?.Count==0&&library.Recall("sapphire")=="","new chat never reads sibling chats");
+        Pass(library.List.Count()==2&&library.Active?.Count==0&&library.Recall("sapphire",3)=="","new chat never reads sibling chats");
         library.Append(new("quiet","testing",false,[]));
         var second=library.Active!.Id;
         library.Select(first);

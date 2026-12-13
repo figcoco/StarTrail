@@ -9,7 +9,7 @@
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <PlatformTarget>x64</PlatformTarget>
     <AssemblyName>StarTrail</AssemblyName>
-    <Version>2.1.1</Version>
+    <Version>2.2.0</Version>
     <DefaultItemExcludes>$(DefaultItemExcludes);artifacts/**;.venv/**;.test-runtime/**</DefaultItemExcludes>
     <Product>星径 · AI 游戏陪伴</Product>
     <ApplicationIcon>StarTrail.ico</ApplicationIcon>
@@ -23,6 +23,7 @@
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="System.Speech" Version="9.0.23" />
+    <PackageReference Include="Microsoft.ML.OnnxRuntime.Managed" Version="1.22.1" />
     <PackageReference Include="NAudio.Core" Version="2.2.1" />
     <PackageReference Include="NAudio.WinMM" Version="2.2.1" />
     <PackageReference Include="NAudio.Vorbis" Version="1.5.0" />

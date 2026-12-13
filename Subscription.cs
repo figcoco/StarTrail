@@ -168,15 +168,23 @@ sealed class Subscription
         if(p.Subject!="" && p.Subject!=sub) throw new Notice(Ui.T("登录账号与原连接不一致，请选择新增连接。"));
         Accept(i,new Profile(id,sub,email),info);
     }
+    readonly SemaphoreSlim refreshGate=new(1,1);
     public async Task<string> Token(CancellationToken ct)
     {
         if(!Connected) throw new Notice(Ui.T("请先用 ChatGPT 登录并允许使用订阅。"));
         var p=Active!;
-        if(p.Expires<=Now+90) {
-            var token=await Exchange(new(){["grant_type"]="refresh_token",["client_id"]=p.Id,["refresh_token"]=p.Refresh},ct);
-            Accept(Accounts.Index,p,token);
-        }
-        return Active!.Access;
+        if(p.Expires>Now+90)return p.Access;
+        await refreshGate.WaitAsync(ct);
+        try{
+            if(Active?.Subject!=p.Subject||!Connected)throw new OperationCanceledException();
+            if(Active!.Expires>Now+90)return Active.Access;
+            var current=Active;
+            var token=await Exchange(new(){["grant_type"]="refresh_token",["client_id"]=current.Id,["refresh_token"]=current.Refresh},ct);
+            if(!ReferenceEquals(current,Active))throw new OperationCanceledException();
+            Accept(Accounts.Index,current,token);
+            ct.ThrowIfCancellationRequested();
+            return Active!.Access;
+        }finally{refreshGate.Release();}
     }
     public async Task Logout(CancellationToken ct)
     {

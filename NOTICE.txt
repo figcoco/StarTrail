@@ -1,4 +1,4 @@
-StarTrail 2.1.1 — components and sources
+StarTrail 2.2.0 — components and sources
 
 Optional online services
 ChatGPT sign-in or user-configured OpenAI Chat Completions compatible endpoints.
@@ -65,3 +65,12 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+Conversation memory (2.2)
+Microsoft.ML.OnnxRuntime.Managed 1.22.1 (MIT), using the ONNX Runtime already
+bundled for speech. See Licenses/onnxruntime-LICENSE.txt.
+Portable only: BAAI/bge-small-zh-v1.5 (MIT), vocabulary and quantized ONNX model
+from Xenova/bge-small-zh-v1.5, revision 75c43b069aac4d136ba6bc1122f995fedcfd2781.
+https://huggingface.co/BAAI/bge-small-zh-v1.5
+https://huggingface.co/Xenova/bge-small-zh-v1.5
+See Licenses/BGE-LICENSE.txt and prepare-memory.ps1 for the pinned checksums.

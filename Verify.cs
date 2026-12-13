@@ -726,10 +726,10 @@ static partial class Verify
         camp.Reset();camp.Observe(s,600,true);camp.Observe(s with {State=s.State! with {Flag="D"}},604,true);
         Pass(camp.Observe(s,608,true)?.Kind=="revive","revival prompts");
         var d=new Dialogue();
-        for(int i=0;i<10;i++)d.Add("你","test"+i);
-        Pass(!d.Recent.Contains("test3")&&d.Recent.Contains("test4")&&d.Recent.Split('\n').Length==6,"short rolling context");
+        for(int i=0;i<120;i++)d.Add(new("test"+i,"answer",false,[]));
+        Pass(d.Snapshot().Length==100&&d.Snapshot()[0].Question=="test20","bounded full-turn memory");
         var m=new Model("fixture","fixture",false);
-        var payload=JsonSerializer.SerializeToElement(Advisor.Conversation(m,s,"练级","建议","偏好",d.Recent,"怎么走"));
+        var payload=JsonSerializer.SerializeToElement(Advisor.Conversation(m,s,"练级","建议","偏好","对话","怎么走"));
         var content=payload.GetProperty("input")[0].GetProperty("content");
         Pass(!payload.GetProperty("store").GetBoolean()&&payload.GetProperty("stream").GetBoolean()&&
             content.GetArrayLength()==1&&content[0].Str("type")=="input_text"&&content[0].Str("text").Contains(s.Summary),"subscription turn: only text and current summary");
@@ -850,7 +850,13 @@ static partial class Verify
         panel.HintText(Ui.T("麦克风已关闭。"));
         Pass(main.General&&main.RoutePage.Visibility==Visibility.Collapsed&&panel.AllowDatabase.Visibility==Visibility.Collapsed&&panel.AllowState.Visibility==Visibility.Collapsed,"general mode hides game-specific tools "+suffix);
         main.Go("voice");Render(main.Board,1096,696,"voice"+suffix);
+        panel.RecordExchange(Ui.Pick("我喜欢在水边建家","I prefer to build near water."),"OK",false);
+        panel.RecordExchange(Ui.Pick("以后叫我阿远","Call me Ari."),"OK",false);
+        var library=panel.Library!;
+        var demo=library.LearnTurn(library.Read(library.Active!.Count,1).Single(),true)!;
+        library.Accept(demo,new(demo.Through,Ui.Pick("打算先找一片靠水的平地建小屋，再准备黑曜石和打火石。","Find a level spot near water for a cabin, then gather obsidian and flint and steel."),[],true));
         main.Go("memory");Render(main.Board,1096,696,"history"+suffix);
+        panel.TierChoice.SelectedIndex=3;Render(main.Board,1096,696,"custom"+suffix);
         main.Go("tools");Render(main.Board,1096,696,"tools"+suffix);
         main.Go("model");main.Providers.SelectedIndex=1;Render(main.Board,1096,696,"model"+suffix);
         main.Go("about");Render(main.Board,1096,696,"about"+suffix);
@@ -866,6 +872,7 @@ static partial class Verify
         await LevelTests(window);
         await PreviewTests(window);
         await PersonaVoiceTests(window);
+        await MemoryTests(window);
         await SpeechTimingTests(window);
         Render(window.Board,1096,696,"welcome");
         window.ForVerification();

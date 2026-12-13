@@ -22,9 +22,10 @@ public partial class CompanionPanel:UserControl
     internal bool VoiceActive=>ear.Listening||voiceTurn;
     internal bool Engaged=>ear.Listening||sending;
     bool VoiceFocus=>host.IsActive||host.InGame;
-    internal CompanionPanel(MainWindow parent,VoiceRack voices)
+    internal CompanionPanel(MainWindow parent,VoiceRack voices,
+        Func<DigestJob,CancellationToken,Task<(string Text,int? Tokens)>>? digestService=null)
     {
-        host=parent;rack=voices;
+        host=parent;rack=voices;summarize=digestService??parent.Summarize;
         InitializeComponent();
         ear.LevelChanged=level=>{
             Meter.Width=((Border)Meter.Parent).ActualWidth*level/100;
@@ -49,6 +50,7 @@ public partial class CompanionPanel:UserControl
         if(page!="tools")SearchKey.Clear();
         ChatPage.Visibility=VisibleIf(page=="chat");
         MemoryPage.Visibility=VisibleIf(page=="memory");
+        if(page=="memory")LoadMemoryPanel();
         AudioPage.Visibility=VisibleIf(page=="voice");
         ToolPage.Visibility=VisibleIf(page=="tools");
         foreach(var item in new FrameworkElement[]{AllowDatabase,AllowState,Proactive,AutoTalk,EventNote})
@@ -151,7 +153,7 @@ public partial class CompanionPanel:UserControl
         LevelsChanged();
         HintText(Ui.T("已还原麦克风增益和播放音量。"));
     }
-    internal void Finish(){CommitRounds();FlushLevels();shutdown=true;Stop();}
+    internal void Finish(){CommitRounds();FlushLevels();shutdown=true;CancelDigest();Stop();}
     internal void Attach(string key,MemoryBook? fixture=null)
     {
         if(identity==key)return;
@@ -381,7 +383,7 @@ public partial class CompanionPanel:UserControl
         sending=improvising=voiceTurn=false;UpdateControls();HintText(Ui.T("麦克风已关闭。"));host.Caption("");
     }
     internal void ResetGame(){camp.Reset();if(Engaged)Stop();}
-    void StopClick(object sender,RoutedEventArgs e)=>Stop();
+    void StopClick(object sender,RoutedEventArgs e){CancelDigest();Stop();}
     void ContinueChanged(object sender,RoutedEventArgs e)=>Guard(()=>
     {
         Stop();
@@ -480,7 +482,7 @@ public partial class CompanionPanel:UserControl
     async Task Submit(string raw,int turns)
     {
         if(shutdown||sending)return;
-        string text=Dialogue.Short(Dialogue.Clean(raw),300);
+        string text=Dialogue.Short(Dialogue.Clean(raw),1200);
         if(text=="")return;
         int id=++generation;
         rack.Stop();camp.Quiet(Seconds);sending=true;voiceTurn=turns>0;UpdateControls();
@@ -489,7 +491,7 @@ public partial class CompanionPanel:UserControl
             TrimChat();currentLinks.Clear();
             Line(Ui.T("你")+(voiceTurn?Ui.T(" · 语音"):""),text);
             if(book==null&&Regex.IsMatch(text,"记住|忘记|清空记忆|查看记忆"))throw new Notice(Ui.T("记忆库不可用，未发送指令。"));
-            var answer=book?.Command(text,host.FreshScene,host.General,Speaker);
+            var answer=book?.Command(text,host.FreshScene,host.General,Speaker,()=>Library?.Lines().Select(x=>x.Text)??[]);
             bool privateCommand=answer!=null;
             if(answer!=null){
                 RefreshMemory();
@@ -497,9 +499,9 @@ public partial class CompanionPanel:UserControl
             }else{
                 Report(Ui.T("星径正在想  ·  ")+Dialogue.Short(text,46));
                 if(VoiceFocus)rack.PrepareReply(Library?.Voice);
-                var response=await host.Chat(text,book?.Context(text,host.General)??"",HistoryContext(text));
+                var response=await host.Chat(text,book?.Context(text,host.General)??"");
                 if(id!=generation)return;
-                answer=Dialogue.Short(Dialogue.Clean(response.Text),180);
+                answer=Dialogue.Short(Dialogue.Clean(response.Text),1600);
                 if(answer=="")throw new Notice(Ui.T("没有收到回复。"));
                 HintText(Ui.T("已回复  ·  ")+(response.Tokens==null?host.Connection.Active:$"{response.Tokens} tokens"));
                 RecordExchange(text,answer,voiceTurn);
@@ -540,7 +542,7 @@ public partial class CompanionPanel:UserControl
                 string topic=Campfire.Events[r.Kind];
                 string prompt="请作为队友主动搭话，刚发生的事件："+topic+"。结合状态或记忆，聊一句自然、轻松、有意思的话，不照搬历史，不报告数据，不超过45字。";
                 rack.PrepareReply(Library?.Voice,cue:true);
-                var reply=await host.Chat(prompt,book?.Context(topic)??"",HistoryContext(topic),automatic:true);
+                var reply=await host.Chat(prompt,book?.Context(topic)??"",automatic:true);
                 if(id!=generation)return;
                 if(!string.IsNullOrWhiteSpace(reply.Text))r=r with {Text=Dialogue.Short(Dialogue.Clean(reply.Text),90)};
                 HintText(Ui.T("AI 即兴搭话")+(reply.Tokens==null?"":$" · {reply.Tokens} tokens"));
@@ -548,7 +550,7 @@ public partial class CompanionPanel:UserControl
             finally{if(id==generation){sending=improvising=false;UpdateControls();}}
             if(id!=generation||!host.CanImprovise||host.FreshScene?.Key!=scene.Key)return;
         }
-        TrimChat();dialogue.Add(Speaker,r.Text);
+        TrimChat();dialogue.LastEvent=r.Text;
         var error=await PresentReply(r.Text,rack.Settings.ReadChat,r.Kind);
         if(error!=null){VoiceStatus(error,true);HintText(error);}
     }

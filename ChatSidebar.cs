@@ -111,6 +111,12 @@ public partial class MainWindow
         }
         if(reveal&&target!=null)Dispatcher.BeginInvoke(()=>{if(target.IsVisible)target.BringIntoView();});
     }
+    internal void UpdateThreadDetail(ChatCard card)
+    {
+        foreach(var group in PersonaGroups.Children.OfType<PersonaGroup>().Where(g=>g.Profile.Id==card.PersonaId))
+            foreach(var row in group.ThreadRows.Children.OfType<Button>().Where(b=>Equals(b.Tag,card.Id)))
+                row.ToolTip=card.Title+"\n"+card.Detail;
+    }
     void CreatePersona(object sender,RoutedEventArgs e)=>companion?.OpenEditor(false);
 }
 
@@ -153,9 +159,6 @@ public partial class CompanionPanel
         RenameChat.Visibility=DeleteChat.Visibility=VisibleIf(card!=null);
         HistoryEnabled.IsEnabled=Library!=null;
         HistoryEnabled.IsChecked=Library?.Enabled==true;
-        HistoryHelp.Text=Library?.Enabled==true?
-            Ui.T("按账号、人设、游戏模式和笔记本分开保存。重新打开对话会自动带上最近消息和相关旧对话片段。"):
-            Ui.T("仅本次临时聊天，已有历史保留但不读取。重新开启后可继续旧对话。");
         UpdateVoiceLabel();
         PinHeading.Text=Ui.T("固定记忆")+"  ·  "+Speaker;
     }
@@ -185,20 +188,21 @@ public partial class CompanionPanel
     }
     internal void ResetChat()
     {
+        CancelDigest();
         if(Library!=null){
             Library.Mode(host.General);
             book=Library.Pins;
         }
         dialogue.Clear();Chat.Children.Clear();host.Caption("");
         RefreshMemory();RefreshThreads();
+        if(MemoryPage.Visibility==Visibility.Visible)LoadMemoryPanel();
         olderCount=0;Earlier.Visibility=Visibility.Collapsed;
         if(Library?.Active is {Count:>0} active){
             try{
-                var rows=Library.Read(active.Count,16);
-                olderCount=active.Count-rows.Count;
-                foreach(var row in rows){
-                    ShowPair(row);dialogue.Add(Ui.T("你"),row.Question);dialogue.Add(Speaker,row.Answer);
-                }
+                var rows=Library.Read(active.Count,Math.Max(16,Library.Options.Turns));
+                olderCount=Math.Max(0,active.Count-16);
+                foreach(var row in rows)dialogue.Add(row);
+                foreach(var row in rows.TakeLast(16))ShowPair(row);
                 Earlier.Visibility=VisibleIf(olderCount>0);
                 Scroll.ScrollToEnd();
             }catch{Line(Ui.T("提示"),Ui.T("历史记录读取失败，请新建对话。"));}
@@ -233,26 +237,41 @@ public partial class CompanionPanel
             Scroll.ScrollToVerticalOffset(offset+Scroll.ExtentHeight-height);
         }catch{HintText(Ui.T("历史记录读取失败，请新建对话。"));}
     }
-    string HistoryContext(string question)
+    internal async Task<ConversationContext> HistoryContext(string question,CancellationToken ct)
     {
         try{
-            string old=Library?.Recall(question)??"";
-            return old==""?dialogue.Recent:"同一对话的较早片段（可能已经过时）：\n"+old+"\n最近：\n"+dialogue.Recent;
-        }catch{return dialogue.Recent;}
+            if(Library!=null)return await Library.ContextAsync(question,dialogue,ct);
+        }catch(OperationCanceledException){throw;}
+        catch{HintText(Ui.T("自动记忆暂不可用，本次只使用近期对话。"));}
+        return ConversationContext.Fit(dialogue.Snapshot(),"",dialogue.LastEvent,Library?.Options??new());
     }
     internal void TrimChat()
     {
         if(Chat.Children.Count<=110)return;
-        if(Library?.Active is {Count:>0})ResetChat();
-        else while(Chat.Children.Count>60)Chat.Children.RemoveAt(0);
+        if(Library?.Active is {Count:>0} active){
+            try{
+                var rows=Library.Read(active.Count,16);
+                Chat.Children.Clear();
+                foreach(var row in rows)ShowPair(row);
+                olderCount=active.Count-rows.Count;
+                Earlier.Visibility=VisibleIf(olderCount>0);
+                return;
+            }catch{}
+        }
+        while(Chat.Children.Count>60)Chat.Children.RemoveAt(0);
     }
     internal void RecordExchange(string question,string answer,bool voice)
     {
-        dialogue.Add(Ui.T("你"),question);dialogue.Add(Speaker,answer);
+        var pair=new Exchange(question,answer,voice,currentLinks.Take(6).ToArray());
+        dialogue.Add(pair);
         if(Library?.Enabled!=true)return;
         try{
-            Library.Append(new(question,answer,voice,currentLinks.Take(6).ToArray()));
-            RefreshThreads();
-        }catch{HintText(Ui.T("本轮未保存，请检查本机数据目录。"));}
+            var current=Library.Active;
+            bool moved=current==null||current.Count==0||Library.List.FirstOrDefault()?.Id!=current.Id;
+            Library.Append(pair);
+            if(moved)RefreshThreads();
+            else host.UpdateThreadDetail(Library.Active!);
+        }catch{HintText(Ui.T("本轮未保存，请检查本机数据目录。"));return;}
+        StartDigest(pair);
     }
 }

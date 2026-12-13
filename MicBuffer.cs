@@ -54,6 +54,7 @@ sealed class MicBuffer:IDisposable
         }catch(Exception ex)when(ex is DllNotFoundException or EntryPointNotFoundException or IOException or BadImageFormatException){}
     }
     public void Dispose()=>vad?.Dispose();
+    readonly float[] frame=new float[Rate/20];
     readonly short[] samples=new short[Rate*15];
     int count,active,quiet,peak;
     double noise=25;
@@ -90,7 +91,7 @@ sealed class MicBuffer:IDisposable
         Level=(int)Math.Clamp(100+20*Math.Log10(Math.Max(rms,1)/32768d)*1.55,0,100);
         Highest=Math.Max(Level,Highest);
         if(vad!=null){
-            var wave=new float[size];
+            var wave=size==frame.Length?frame:new float[size];
             for(int i=0;i<size;i++)wave[i]=adjusted[i]/32768f;
             vad.AcceptWaveform(wave);
             endpoint=!vad.IsEmpty();

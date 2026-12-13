@@ -4,14 +4,14 @@
 
 A Windows game companion. **Any game** supports on-demand screenshots of a selected window, web search, voice and text chat, custom personas and separate chat histories. **WoW: Infinite** adds leveling guidance, quest tracking, event banter and a game database for the Chinese 魔兽世界：无限 client. StarTrail offers advice, not game inputs.
 
-## Download v2.1.1 · Windows x64
+## Download v2.2.0 · Windows x64
 
 | Edition | Which one should I use? |
 | --- | --- |
-| **[Download Portable ZIP](https://github.com/figcoco/StarTrail/releases/download/v2.1.1/StarTrail-2.1.1-Portable-win-x64.zip)** (recommended, ~500 MiB) | Best for a first install or a new PC. Includes the .NET runtime, SenseVoice Mandarin dictation and local MeloTTS and Kokoro voices |
-| [Download Lite ZIP](https://github.com/figcoco/StarTrail/releases/download/v2.1.1/StarTrail-2.1.1-win-x64.zip) (~16 MiB) | Requires the [.NET 9 Desktop Runtime x64](https://dotnet.microsoft.com/download/dotnet/9.0). Uses Windows Chinese speech components instead of bundled speech models |
+| **[Download Portable ZIP](https://github.com/figcoco/StarTrail/releases/download/v2.2.0/StarTrail-2.2.0-Portable-win-x64.zip)** (recommended, ~525 MiB) | Best for a first install or a new PC. Includes the .NET runtime, SenseVoice Mandarin dictation as well as local MeloTTS, Kokoro and BGE semantic retrieval |
+| [Download Lite ZIP](https://github.com/figcoco/StarTrail/releases/download/v2.2.0/StarTrail-2.2.0-win-x64.zip) (~17 MiB) | Requires the [.NET 9 Desktop Runtime x64](https://dotnet.microsoft.com/download/dotnet/9.0). Uses Windows Chinese speech components instead of bundled speech models |
 
-Both editions include the game add-on. **Extract the entire ZIP**, then launch `StarTrail.exe`. Existing StarTrailState 1.2.1 installations still work. [Release notes and SHA-256 checksums](https://github.com/figcoco/StarTrail/releases/tag/v2.1.1)
+Both editions include the game add-on. **Extract the entire ZIP**, then launch `StarTrail.exe`. Existing StarTrailState 1.2.1 installations still work. [Release notes and SHA-256 checksums](https://github.com/figcoco/StarTrail/releases/tag/v2.2.0)
 
 **Upgrading from 1.x?** Close the old app and extract this release manually into a new folder. Existing settings, sign-ins and memories stay with the same Windows account. From 2.0, go to **Settings → Language & updates** for English or Chinese and startup checks. When GitHub has a newer stable release, choose **Update & restart** to download the same edition, verify its size, SHA-256 and version, and launch from a new sibling folder. The old folder stays in place; point your shortcuts to the new one.
 
@@ -38,6 +38,24 @@ Choose from six presets: StarTrail, Lan, Flint, Sunny, Sage and Breeze. **New pe
 - History is separated by account or provider endpoint, persona, game mode and notebook. Changing only the API key for the same provider and address uses the same history. Local history stores text, voice transcripts and source links, not recordings or screenshots.
 
 ![Voice settings and adjustable conversation limit](docs/images/voice-en.png)
+
+## Four memory layers and token presets
+
+**Settings → History & memory** manages recent role-based messages, rolling thread digests, learned preferences, and relationship context such as names, shared experiences and conversational habits. Original pins stay separate.
+
+| Preset | Recent turns | Digest every | Estimated history tokens |
+|---|---:|---:|---:|
+| Economy | 6 | 20 | 3,600 |
+| **Balanced (default)** | 20 | 15 | 12,000 |
+| Immersive | 50 | 10 | 30,000 |
+| Custom | 1–100 | 5–50 | 1,500–60,000 |
+
+- The estimate covers history text only. Tool calls, images, pins, the current question and replies are separate. Long turns reduce the effective window. This is not a billing cap or a mic turn limit.
+- With history enabled, automatic learning, AI digests and sharing are on by default. **Each AI digest sends text from the current thread and its previous digest to the selected model in one extra request.** Switch AI digests off for local summaries. No bulk processing of all past chats on upgrade.
+- Digests and messages stay in one chat. Extracted preferences and relationship notes can be shared within the same persona, account, mode and notebook. Disable sharing to keep those separate too. Deleting an automatic note does not erase the source chat.
+- Portable runs [BGE semantic retrieval](https://huggingface.co/BAAI/bge-small-zh-v1.5) on the CPU when needed. Lite uses keyword matching. Neither needs an embedding service.
+
+![Memory settings and estimates](docs/images/history-en.png)
 
 ## Model connections
 
@@ -82,7 +100,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\release.ps1
 powershell -NoProfile -ExecutionPolicy Bypass -File .\release.ps1 -Portable
 ```
 
-Find the unpacked app and ZIP under `artifacts\`. The smaller build requires the .NET 9 Desktop Runtime on the destination machine. `-Portable` includes the runtime, SenseVoice, MeloTTS, Kokoro and preview WAVs. The scripts download and verify model assets, cached under `obj\`. Extract the **whole folder** before launching. Optional Doubao 2.0 and 3.0 speech use a separate Volcengine key and are billed independently.
+Find the unpacked app and ZIP under `artifacts\`. The smaller build requires the .NET 9 Desktop Runtime on the destination machine. `-Portable` includes the runtime, SenseVoice, MeloTTS, Kokoro, BGE and preview WAVs. The scripts download and verify model assets, cached under `obj\`. Extract the **whole folder** before launching. Optional Doubao 2.0 and 3.0 speech use a separate Volcengine key and are billed independently.
 
 ### Optional checks
 
@@ -102,6 +120,6 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\release.ps1 -Verify -Pytho
 
 ## Data and source layout
 
-- Your selected model receives the question, persona name and style, recent and relevant earlier messages from the same chat, enabled pins and tool results. Each tool round can add a model request. Limit: one screenshot and one web search per user turn. Only the selected window is captured. Any game keeps the entire window visible. Only WoW masks the lower-left 36% of the width and 30% of the height by default. Preview the window to check for personal information. Manual WoW screenshot planning is separate from chat permissions.
+- Your selected model receives the question, persona name and style, recent messages, thread digest, relevant previous messages, enabled learned notes and pins and tool results. Each tool round can add a model request. Limit: one screenshot and one web search per user turn. Only the selected window is captured. Any game keeps the entire window visible. Only WoW masks the lower-left 36% of the width and 30% of the height by default. Preview the window to check for personal information. Manual WoW screenshot planning is separate from chat permissions.
 - Search services receive model-generated keywords. WoW database calls include game queries such as item names and classes. Mic audio stays local. Cloud speech receives text to read. Accounts, keys, voice settings, personas, histories and pinned memories use Windows current-user DPAPI under `%LOCALAPPDATA%\StarTrail`. Configure them again on another computer.
 - [Core](Core/GameModule.cs) · [Tool loop](Core/GameAgent.cs) · [WoW module](Modules/WoW) · [API, search & updates](Infrastructure) · [Desktop entry](Windows.cs) · [Localization](en.json) · [Dependencies](NOTICE.txt) · [Licenses](Licenses)

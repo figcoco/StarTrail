@@ -4,8 +4,9 @@ namespace StarTrail;
 
 sealed class Dialogue
 {
-    readonly Queue<string> recent=new();
-    public string Recent=>string.Join('\n',recent);
+    readonly Queue<Exchange> recent=new();
+    public Exchange[] Snapshot()=>recent.ToArray();
+    public string LastEvent {get;set;}="";
     public static string Short(string s,int max)
     {
         if(s.Length<=max)return s;
@@ -14,12 +15,13 @@ sealed class Dialogue
         return s[..n]+"…";
     }
     public static string Clean(string s)=>Regex.Replace(s,@"[\s\p{Cc}]+"," ").Trim();
-    public void Add(string role,string text)
+    public void Add(Exchange exchange)
     {
-        recent.Enqueue(role+"："+Short(Clean(text),110));
-        while(recent.Count>6)recent.Dequeue();
+        LastEvent="";
+        recent.Enqueue(exchange);
+        while(recent.Count>100)recent.Dequeue();
     }
-    public void Clear()=>recent.Clear();
+    public void Clear(){recent.Clear();LastEvent="";}
 }
 
 record Journal(bool Enabled,string Current,Dictionary<string,List<string>> Books);
@@ -79,22 +81,26 @@ sealed class MemoryBook
         var keys=Enumerable.Range(0,Math.Max(0,query.Length-1)).Select(i=>query.Substring(i,2)).Distinct().ToArray();
         return string.Join("；",Notes.Where(n=>!general||!n.StartsWith(prefix,StringComparison.Ordinal)).OrderByDescending(n=>keys.Count(k=>n.Contains(k,StringComparison.OrdinalIgnoreCase))).Take(5));
     }
-    public string? Command(string raw,Scene? current=null,bool general=false,string? speaker=null)
+    public string? Command(string raw,Scene? current=null,bool general=false,string? speaker=null,Func<IEnumerable<string>>? learned=null)
     {
         // A user-defined name may itself be a command prefix. Match the full text first.
-        var answer=LocalCommand(raw,current,general);
+        var answer=LocalCommand(raw,current,general,learned);
         if(answer!=null||string.IsNullOrEmpty(speaker)||raw.Length<=speaker.Length||
             !raw.StartsWith(speaker,StringComparison.OrdinalIgnoreCase))return answer;
-        return LocalCommand(raw[speaker.Length..].TrimStart(' ','，',',','：',':'),current,general);
+        return LocalCommand(raw[speaker.Length..].TrimStart(' ','，',',','：',':'),current,general,learned);
     }
-    string? LocalCommand(string raw,Scene? current,bool general)
+    string? LocalCommand(string raw,Scene? current,bool general,Func<IEnumerable<string>>? learned)
     {
         raw=Regex.Replace(raw,@"^(?:你好[，, ]*)?星径[，,：: ]*","");
         string s=Regex.Replace(raw,@"\s+","").TrimEnd('。','？','！','?','!');
         if(s is "清空记忆" or "清除记忆" or "忘记全部" or "忘记所有")
             return Ui.T("请在陪伴面板里点清空，确认后才会删除。");
-        if(s is "你记得什么" or "查看记忆" or "我的记忆")
-            return !Enabled?Ui.T("长期记忆已关闭。"):Notes.Count==0?Ui.T("这个角色还没有记忆。"):Ui.T("我记得：")+Dialogue.Short(string.Join("；",Notes.Take(3)),145);
+        if(s is "你记得什么" or "查看记忆" or "我的记忆"){
+            var pins=Enabled?Notes.Take(2):[];
+            var available=pins.Concat(learned?.Invoke()??[]).Distinct().Take(5).ToArray();
+            if(available.Length!=0)return Ui.T("我记得：")+Dialogue.Short(string.Join("；",available),300);
+            return !Enabled?Ui.T("长期记忆已关闭。"):Ui.T("这个角色还没有记忆。");
+        }
         if(general&&s is "上次进度" or "我上次玩到哪了" or "上次玩到哪了" or "上次玩到哪里了" or
             "记住当前进度" or "记住这次进度" or "记住进度" or "记住游戏进度")
             return Ui.T("通用模式请手动描述进度，例如「记住我已到第二章」。");

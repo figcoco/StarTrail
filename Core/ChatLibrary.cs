@@ -2,18 +2,18 @@ namespace StarTrail;
 
 record ChatLink(string Url,string? Title);
 record Exchange(string Question,string Answer,bool Voice,ChatLink[] Links);
-record ChatCard(Guid Id,string PersonaId,string Notebook,bool General,string Title,long Updated,int Count=0,bool Named=false)
+record ChatCard(Guid Id,string PersonaId,string Notebook,bool General,string Title,long Updated,int Count=0,bool Named=false,int AutoStart=0)
 {
     [System.Text.Json.Serialization.JsonIgnore]
     public string Detail=>DateTimeOffset.FromUnixTimeSeconds(Updated).LocalDateTime.ToString("MM/dd HH:mm")+
         Ui.Pick($"  ·  {Count} 轮",$"  ·  {Count} turns");
 }
 record ChatIndex(bool SaveHistory,string Selected,List<Persona> Custom,List<ChatCard> Chats,Dictionary<string,Guid> Last,
-    Dictionary<string,PersonaVoice>? Voices=null);
+    Dictionary<string,PersonaVoice>? Voices=null,MemoryOptions? Memory=null);
 
 // The encrypted index is small. Read or rewrite only the current 32-turn page while chatting.
 // Identifiers are generated locally; display names, prompts and window titles never enter paths.
-sealed class ChatLibrary
+sealed partial class ChatLibrary
 {
     internal const int PageSize=32;
     readonly MemoryBook original;
@@ -60,13 +60,13 @@ sealed class ChatLibrary
         Data.Save(IndexPath,next,true);
         index=next;
     }
-    public void Mode(bool anyGame)=>general=anyGame;
-    public void Enable(bool enabled)=>Commit(index with{SaveHistory=enabled});
+    public void Mode(bool anyGame){if(general!=anyGame)ForgetCache();general=anyGame;}
+    public void Enable(bool enabled){Commit(index with{SaveHistory=enabled});ForgetCache();}
     public void Switch(string id)
     {
         if(!All.Any(p=>p.Id==id))throw new InvalidDataException();
         var pins=Notebook(id);
-        Commit(index with{Selected=id});Pins=pins;
+        Commit(index with{Selected=id});Pins=pins;ForgetCache();
     }
     public PersonaVoice? VoiceFor(Persona profile)=>index.Voices?.GetValueOrDefault(profile.Id);
     public PersonaVoice? Voice=>VoiceFor(Persona);
@@ -111,6 +111,9 @@ sealed class ChatLibrary
         });
         if(current)Pins=original;
         notebooks.Remove(id);
+        if(current)ForgetCache();
+        if(Guid.TryParseExact(id,"N",out _))
+            foreach(var file in Directory.EnumerateFiles(root,"memo-"+id+"-*.dat"))File.Delete(file);
         foreach(var item in removed)ErasePages(item);
         old.Erase();
     }
@@ -143,33 +146,48 @@ sealed class ChatLibrary
         var last=new Dictionary<string,Guid>(index.Last);
         last.Remove(Scope);
         if(List.FirstOrDefault(t=>t.Id!=item.Id) is {} next)last[Scope]=next.Id;
+        RemoveMemo(item.Id);
         Commit(index with{Chats=index.Chats.Where(t=>t.Id!=item.Id).ToList(),Last=last});
         ErasePages(item);
     }
     void ErasePages(ChatCard card)
     {
-        for(int i=0;i*PageSize<card.Count;i++)File.Delete(PagePath(card.Id,i));
+        for(int i=0;i*PageSize<card.Count;i++){
+            pageCache.Remove((card.Id,i));File.Delete(PagePath(card.Id,i));
+        }
+    }
+    // Only the last few pages in the selected conversation are hot. Reuse them between turns.
+    readonly Dictionary<(Guid,int),List<Exchange>> pageCache=new();
+    void CachePage(Guid id,int page,List<Exchange> rows)
+    {
+        if(pageCache.Count>=6)pageCache.Remove(pageCache.Keys.First());
+        pageCache[(id,page)]=rows;
     }
     List<Exchange> ReadPage(ChatCard card,int page)
     {
         int count=Math.Clamp(card.Count-page*PageSize,0,PageSize);
         if(count==0)return [];
+        if(pageCache.TryGetValue((card.Id,page),out var hit)&&hit.Count==count)return hit;
         var rows=Data.Read<List<Exchange>>(PagePath(card.Id,page),true);
         if(rows==null||rows.Count<count)throw new InvalidDataException();
-        return rows.Take(count).ToList();
+        var visible=rows.Take(count).ToList();
+        CachePage(card.Id,page,visible);
+        return visible;
     }
     public void Append(Exchange pair)
     {
         if(!Enabled)return;
         var card=Active??Blank();
         int page=card.Count/PageSize;
-        var rows=ReadPage(card,page);
+        var rows=new List<Exchange>(ReadPage(card,page));
         rows.Add(pair);
         Directory.CreateDirectory(root);
         // Commit the count last. A failed write never exposes a half-written pair.
         Data.Save(PagePath(card.Id,page),rows,true);
-        SaveCard(card with{Count=card.Count+1,Updated=DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
+        // A pause in automatic memory must survive reopening and switching threads.
+        SaveCard(card with{Count=card.Count+1,AutoStart=Learning?card.AutoStart:card.Count+1,Updated=DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
             Title=card.Count==0&&!card.Named?Dialogue.Short(Dialogue.Clean(pair.Question),48):card.Title});
+        CachePage(card.Id,page,rows);
     }
     public List<Exchange> Read(int before,int limit)
     {
@@ -183,18 +201,9 @@ sealed class ChatLibrary
         }
         return rows;
     }
-    // Local matching supplements the six most recent messages, without an extra AI call.
-    public string Recall(string question)
+    public string Recall(string question,int skip)
     {
-        if(Active is not {Count:>3} card)return "";
-        var lower=question.ToLowerInvariant();
-        var words=Regex.Matches(lower,@"[a-z0-9]{3,}|(?=([\u4e00-\u9fff]{2}))")
-            .Select(m=>m.Length>0?m.Value:m.Groups[1].Value).Distinct().Take(40).ToArray();
-        if(words.Length==0)return "";
-        var matches=Read(card.Count-3,96).AsEnumerable().Reverse()
-            .Select(t=>(Turn:t,Score:words.Count(w=>(t.Question+" "+t.Answer).Contains(w,StringComparison.OrdinalIgnoreCase))))
-            .Where(t=>t.Score>0).OrderByDescending(t=>t.Score).Take(2)
-            .Select(t=>"问："+Dialogue.Short(t.Turn.Question,90)+" 答："+Dialogue.Short(t.Turn.Answer,110));
-        return string.Join("\n",matches);
+        if(Active is not {} card||card.Count<=skip)return "";
+        return MemoryLogic.Excerpt(Read(card.Count-skip,96),question);
     }
 }

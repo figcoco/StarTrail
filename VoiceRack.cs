@@ -253,7 +253,11 @@ sealed class VoiceRack
             string path=Path.Combine(AppContext.BaseDirectory,"Samples",selected.Name.Split(' ')[0]+".wav");
             if(File.Exists(path))clip=path;
         }
-        text=Dialogue.Short(Dialogue.Clean(text),180);
+        text=Dialogue.Clean(text);
+        if(text.Length>360){
+            int stop=text.LastIndexOfAny(['。','！','？','.','!','?'],359,300);
+            text=stop>0?text[..(stop+1)]:Dialogue.Short(text,360);
+        }
         string? error=null;
         // Signal the caller on its own UI context, not on the worker or an audio callback thread.
         var start=new TaskCompletionSource<TimeSpan>(TaskCreationOptions.RunContinuationsAsynchronously);

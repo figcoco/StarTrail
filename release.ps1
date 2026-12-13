@@ -25,6 +25,7 @@ dotnet publish -c Release --self-contained $bundled -p:PublishSingleFile=true "-
 if ($LASTEXITCODE) { throw 'publish failed' }
 if (!(Test-Path -LiteralPath (Join-Path $out "silero_vad.onnx"))) { throw 'VAD not published' }
 if ($Portable) {
+    & .\prepare-memory.ps1 -Destination (Join-Path $out 'Embedding')
     $asr=Join-Path $out 'ASR'
     New-Item -ItemType Directory -Path $asr -Force | Out-Null
     Copy-Item -LiteralPath obj\sense\model.int8.onnx,obj\sense\tokens.txt -Destination $asr -Force

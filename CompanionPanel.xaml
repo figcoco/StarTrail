@@ -18,7 +18,7 @@
     </ScrollViewer>
       <DockPanel Grid.Row="2">
        <Button DockPanel.Dock="Right" Click="SendClick" Margin="8,0,0,0" x:Name="Send" Height="38" Content="{loc:Tr '发送'}"/>
-       <TextBox x:Name="Draft" Style="{StaticResource Entry}" Height="38" MaxLength="300" KeyDown="InputKey" ToolTip="{loc:Tr '输入聊天内容，按 Enter 发送。'}"/>
+       <TextBox x:Name="Draft" Style="{StaticResource Entry}" Height="38" MaxLength="1200" KeyDown="InputKey" ToolTip="{loc:Tr '输入聊天内容，按 Enter 发送。'}"/>
       </DockPanel>
     <DockPanel Grid.Row="3">
        <Button x:Name="Mic" Style="{StaticResource Primary}" Click="TalkClick" Width="148" Content="{loc:Tr '说一句'}"/>
@@ -113,14 +113,71 @@
    <TextBlock Grid.Row="1" Text="{Binding Text, ElementName=Hint}" Foreground="{StaticResource Mint}" TextTrimming="CharacterEllipsis" FontSize="13"/>
   </Grid>
   <DockPanel x:Name="MemoryPage" Visibility="Collapsed">
-   <Border DockPanel.Dock="Top" Style="{StaticResource Panel}" Padding="22,16" Margin="0,0,0,12">
-    <StackPanel>
-     <CheckBox x:Name="HistoryEnabled" Content="{loc:Tr '自动保存并恢复对话'}" Click="HistoryChanged"/>
-     <TextBlock x:Name="HistoryHelp" Style="{StaticResource Small}" Margin="0,10,0,0" TextWrapping="Wrap" LineHeight="20"/>
-    </StackPanel>
-   </Border>
-   <TextBlock DockPanel.Dock="Bottom" Text="{Binding Text, ElementName=Hint}" Foreground="{StaticResource Mint}" Margin="0,10,0,0" TextTrimming="CharacterEllipsis"/>
-   <Border Style="{StaticResource Panel}" Padding="22">
+   <TextBlock DockPanel.Dock="Bottom" Text="{Binding Text, ElementName=Hint}" Foreground="{StaticResource Mint}" Margin="0,8,0,0" TextTrimming="CharacterEllipsis"/>
+   <StackPanel DockPanel.Dock="Top">
+    <Border Style="{StaticResource Panel}" Padding="17,13">
+     <StackPanel>
+      <DockPanel>
+       <TextBlock Text="{loc:Tr '对话上下文'}" FontWeight="Bold" FontSize="16"/>
+       <CheckBox x:Name="HistoryEnabled" HorizontalAlignment="Right" Content="{loc:Tr '自动保存并恢复对话'}" Click="HistoryChanged"/>
+      </DockPanel>
+      <DockPanel Margin="0,10,0,0">
+       <ComboBox x:Name="TierChoice" Width="150" SelectionChanged="TierChanged" AutomationProperties.Name="{loc:Tr 'Token 档位'}"/>
+       <TextBlock x:Name="TierInfo" Margin="14,0,0,0" Style="{StaticResource Small}" TextWrapping="Wrap"/>
+      </DockPanel>
+      <DockPanel x:Name="CustomBudget" Margin="0,10,0,0" Visibility="Collapsed">
+       <Button DockPanel.Dock="Right" x:Name="ApplyBudget" Click="SaveBudget" Content="{loc:Tr '应用'}" Height="31"/>
+       <TextBlock Style="{StaticResource Small}" Text="{loc:Tr '最近轮数'}"/>
+       <TextBox x:Name="WindowCount" Style="{StaticResource Entry}" Margin="6,0,15,0" Width="58" MaxLength="4" ToolTip="1–100"/>
+       <TextBlock Style="{StaticResource Small}" Text="{loc:Tr '摘要间隔'}"/>
+       <TextBox x:Name="DigestInterval" Style="{StaticResource Entry}" Margin="6,0,15,0" Width="58" MaxLength="3" ToolTip="5–50"/>
+       <TextBlock Style="{StaticResource Small}" Text="{loc:Tr '历史预算'}"/>
+       <TextBox x:Name="TokenLimit" HorizontalAlignment="Left" Style="{StaticResource Entry}" Margin="6,0" Width="85" MaxLength="6" ToolTip="1500–60000"/>
+      </DockPanel>
+      <TextBlock x:Name="HistoryHelp" Style="{StaticResource Small}" Margin="0,7,0,0" TextWrapping="Wrap" LineHeight="18"/>
+     </StackPanel>
+    </Border>
+    <UniformGrid Columns="2" Margin="0,10">
+     <Button x:Name="AutoMemoryTab" Click="AutoTabClick" Content="{loc:Tr '自动记忆'}" Margin="0,0,4,0" Height="32"/>
+     <Button x:Name="PinsTab" Click="PinsTabClick" Content="{loc:Tr '固定记忆'}" Margin="4,0,0,0" Height="32"/>
+    </UniformGrid>
+   </StackPanel>
+   <Grid>
+    <Border x:Name="AutoMemoryPanel" Style="{StaticResource Panel}" Padding="17,12">
+     <DockPanel>
+      <StackPanel DockPanel.Dock="Top">
+       <DockPanel>
+        <TextBlock x:Name="MemorySpeaker" FontWeight="Bold" FontSize="15" MaxWidth="412" TextTrimming="CharacterEllipsis"/>
+        <CheckBox x:Name="Learn" Content="{loc:Tr '自动整理'}" HorizontalAlignment="Right" Click="MemoryToggle"/>
+       </DockPanel>
+       <UniformGrid Columns="3" Margin="0,11,0,8">
+        <CheckBox x:Name="AiDigest" Content="{loc:Tr '模型摘要'}" Click="MemoryToggle"/>
+        <CheckBox x:Name="SharedNotes" Content="{loc:Tr '同人设跨对话'}" Click="MemoryToggle"/>
+        <CheckBox x:Name="SemanticSearch" Content="{loc:Tr '本地语义检索'}" Click="MemoryToggle"/>
+       </UniformGrid>
+       <TextBlock x:Name="MemoryStatus" Style="{StaticResource Small}" TextWrapping="Wrap" Margin="0,0,0,8"/>
+      </StackPanel>
+      <DockPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
+       <Button x:Name="DigestNow" Height="29" FontSize="12" Click="DigestClick" Content="{loc:Tr '整理当前对话'}"/>
+       <Button x:Name="RemoveAuto" Height="29" Margin="8,0,0,0" FontSize="12" Click="RemoveLearned" Content="{loc:Tr '删除选中'}"/>
+       <Button x:Name="ClearAuto" HorizontalAlignment="Right" Height="29" FontSize="12" Click="ClearLearned" Content="{loc:Tr '清空自动记忆'}"/>
+      </DockPanel>
+      <ListBox x:Name="AutoLines" Background="#0E1C2A" BorderBrush="#304359" Foreground="{StaticResource Ink}" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+       <ListBox.ItemTemplate><DataTemplate>
+        <StackPanel Margin="6,5">
+         <TextBlock Text="{Binding Label}" Foreground="{StaticResource Mint}" FontSize="12" TextTrimming="CharacterEllipsis"/>
+         <TextBlock Text="{Binding Line.Text}" TextWrapping="Wrap" Margin="0,3,0,0" FontSize="13" LineHeight="19" Foreground="{StaticResource Ink}"/>
+        </StackPanel>
+       </DataTemplate></ListBox.ItemTemplate>
+       <ListBox.ItemContainerStyle><Style TargetType="ListBoxItem"><Setter Property="HorizontalContentAlignment" Value="Stretch"/><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBoxItem">
+        <Border x:Name="row" Background="Transparent"><ContentPresenter/></Border><ControlTemplate.Triggers>
+         <Trigger Property="IsSelected" Value="True"><Setter TargetName="row" Property="Background" Value="#285653"/></Trigger>
+        </ControlTemplate.Triggers>
+       </ControlTemplate></Setter.Value></Setter></Style></ListBox.ItemContainerStyle>
+      </ListBox>
+     </DockPanel>
+    </Border>
+   <Border x:Name="FixedMemoryPanel" Visibility="Collapsed" Style="{StaticResource Panel}" Padding="22">
       <Grid>
        <Grid.RowDefinitions><RowDefinition Height="23"/><RowDefinition Height="46"/><RowDefinition/><RowDefinition Height="39"/><RowDefinition Height="27"/></Grid.RowDefinitions>
        <DockPanel>
@@ -147,6 +204,7 @@
        <TextBlock Style="{StaticResource Small}" Grid.Row="4" x:Name="MemoryHint"/>
       </Grid>
      </Border>
+   </Grid>
   </DockPanel>
   <StackPanel x:Name="ToolPage" Visibility="Collapsed">
    <Border Style="{StaticResource Panel}" Padding="22">

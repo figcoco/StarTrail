@@ -341,19 +341,34 @@ public partial class MainWindow:Window
         catch(Exception){return Fail(image?Ui.T("本次截图失败，请保持所选窗口可见。"):Ui.T("状态采集失败，请检查游戏窗口和星径状态插件。"));}
         finally{toolCapture=false;}
     }
-    internal async Task<(string Text,int? Tokens)> Chat(string message,string memories,string recent,bool automatic=false)
+    internal async Task<(string Text,int? Tokens)> Summarize(DigestJob job,CancellationToken ct)
+    {
+        if(verification||closing||!Connected||model is not Model selected||ai==null)
+            throw new InvalidOperationException();
+        ct.ThrowIfCancellationRequested();
+        requests++;UpdateUI();
+        return await ai.Send(job.Prompt(selected.Id),ct);
+    }
+    internal async Task<(string Text,int? Tokens)> Chat(string message,string memories,bool automatic=false)
     {
         if(!Connected||model is not Model selected)throw new Notice(Ui.T("请在设置中连接模型。"));
         if(op!=null)throw new Notice(Ui.T("模型正在处理另一项请求。"));
         var target=game;
         var access=ToolAccess.ForTurn(rack.Settings,selected.Vision,automatic,message,General,rack.Settings.AllowWeb);
         Scene? live=automatic?FreshScene:null;
-        var payload=module.Conversation(selected,"",General?"":Goal.Text,memories,recent,message,live,live!=null?nav.Display().Head:"");
-        if(companion?.Library is {} library)payload=library.Persona.Apply(payload);
+        var library=companion?.Library;
+        var speaker=library?.Persona;
+        var plan=live!=null?nav.Display().Head:"";
         (string Text,int? Tokens)? reply=null;
         chatRequest=true;
         try{
             await Run(async ct=>{
+                var context=await companion!.HistoryContext(message,ct);
+                ct.ThrowIfCancellationRequested();
+                if(library!=companion.Library||speaker!=library?.Persona)throw new OperationCanceledException();
+                var payload=module.Conversation(selected,"",General?"":Goal.Text,memories,context.Notes,message,live,plan);
+                payload=context.Include(payload);
+                if(speaker!=null)payload=speaker.Apply(payload);
                 Say(automatic?Ui.T("正在生成事件对白 · 只发文字…"):Ui.T("星径正在思考…"));
                 Task<ChatTurn> Send(object request,CancellationToken token){
                     token.ThrowIfCancellationRequested();

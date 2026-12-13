@@ -1,6 +1,6 @@
 namespace StarTrail;
 
-// Responses via subscription is stateless. Replay only this utterance, never a previous screenshot.
+// Responses via subscription is stateless. Replay bounded text turns, never a previous screenshot or tool exchange.
 record ChatPrompt(string model,string instructions,List<object> input)
 {
     public bool stream=>true;
