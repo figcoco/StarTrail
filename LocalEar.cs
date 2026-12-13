@@ -13,6 +13,8 @@ sealed class LocalEar
     CancellationTokenSource? decoding;
     public bool Installed=>neural!=null;
     public bool Enhanced {get;set;}
+    public int InputGain {get;set;}=100;
+    public bool AutoLevel {get;set;}=true;
     public string EngineName=>Enhanced&&Installed?"SenseVoice":"Windows";
     public LocalEar(string? modelPath=null)
     {
@@ -51,7 +53,7 @@ sealed class LocalEar
             };
             try{
                 var common=new GrammarBuilder{Culture=info.Culture};
-                common.Append(new Choices(words.Concat(words.Select(w=>Ui.T("星径")+w)).Append(Ui.T("星径")).ToArray()));
+                common.Append(new Choices(words.Concat(words.Select(w=>"星径"+w)).Append("星径").ToArray()));
                 e.LoadGrammar(new Grammar(common){Name="星径常用语"});
             }catch(ArgumentException){} // Retain dictation if an older speech pack rejects a phrase.
             return e;
@@ -69,6 +71,7 @@ sealed class LocalEar
     {
         Stop();Peak=0;
         if(synthetic!=null){Recognize(synthetic,followUp,complete);return;}
+        if(InputGain<=0)throw new Notice(Ui.T("麦克风已静音，请调高麦克风增益。"));
         try{
             var mic=input=new WaveInEvent{DeviceNumber=MicDevice.Resolve(device),WaveFormat=new WaveFormat(16000,16,1),
                 BufferMilliseconds=50,NumberOfBuffers=4};
@@ -78,7 +81,7 @@ sealed class LocalEar
                 ReleaseMic();
                 if(samples.Problem is {} problem){complete(null,problem);return;}
                 try{
-                    voice=samples.Wave();
+                    voice=samples.Wave(AutoLevel);
                     Decoding?.Invoke();
                     Recognize(voice,followUp,complete);
                 }catch(Exception ex){Stop();complete(null,ex is Notice?ex.Message:Ui.T("听写失败，请检查中文语音组件。"));}
@@ -87,7 +90,7 @@ sealed class LocalEar
                 var pcm=e.Buffer.AsSpan(0,e.BytesRecorded).ToArray();
                 dispatcher.BeginInvoke(()=>{
                     if(input!=mic)return;
-                    samples.Push(pcm);
+                    samples.Push(pcm,InputGain);
                     Peak=samples.Highest;
                     LevelChanged?.Invoke(samples.Level);
                     if(samples.Finished)finish?.Invoke();

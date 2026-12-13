@@ -9,7 +9,7 @@
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <PlatformTarget>x64</PlatformTarget>
     <AssemblyName>StarTrail</AssemblyName>
-    <Version>1.6.0</Version>
+    <Version>1.6.1</Version>
     <DefaultItemExcludes>$(DefaultItemExcludes);artifacts/**;.venv/**;.test-runtime/**</DefaultItemExcludes>
     <Product>星径 · 无限升级向导</Product>
     <ApplicationIcon>StarTrail.ico</ApplicationIcon>

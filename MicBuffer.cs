@@ -62,25 +62,27 @@ sealed class MicBuffer:IDisposable
     public string? Problem=>count==0?Ui.T("没有收到音频数据，请换一个输入设备。"):
         peak<=4?Ui.T("麦克风没有信号，请检查硬件静音键或切换设备。"):
         !Started?Ui.T("收到了背景音，但没检测到清晰人声。请靠近麦克风或切换设备。"):null;
-    public void Push(ReadOnlySpan<byte> pcm)
+    public void Push(ReadOnlySpan<byte> pcm,int inputGain=100)
     {
         var source=MemoryMarshal.Cast<byte,short>(pcm);
         int size=Math.Min(samples.Length-count,source.Length);
         if(size<=0)return;
+        inputGain=Math.Clamp(inputGain,0,300);
+        var adjusted=samples.AsSpan(count,size);
         double sum=0;
         for(int i=0;i<size;i++){
-            int v=source[i];
+            int v=Math.Clamp(source[i]*inputGain/100,short.MinValue,short.MaxValue);
+            adjusted[i]=(short)v;
             peak=Math.Max(peak,Math.Abs(v));
             sum+=(double)v*v;
         }
-        source[..size].CopyTo(samples.AsSpan(count));
         count+=size;
         double rms=Math.Sqrt(sum/size);
         Level=(int)Math.Clamp(100+20*Math.Log10(Math.Max(rms,1)/32768d)*1.55,0,100);
         Highest=Math.Max(Level,Highest);
         if(vad!=null){
             var wave=new float[size];
-            for(int i=0;i<size;i++)wave[i]=source[i]/32768f;
+            for(int i=0;i<size;i++)wave[i]=adjusted[i]/32768f;
             vad.AcceptWaveform(wave);
             endpoint=!vad.IsEmpty();
             if(!heard&&(endpoint||vad.IsSpeechDetected())){
@@ -98,12 +100,12 @@ sealed class MicBuffer:IDisposable
         // Follow background slowly so the first syllable is not discarded.
         if(!Started||rms<noise*2)noise=Math.Clamp(.96*noise+.04*rms,12,650);
     }
-    public MemoryStream Wave()
+    public MemoryStream Wave(bool autoLevel=true)
     {
         var buf=new MemoryStream();
         int end=SpeechGate?(endpoint?Math.Max(firstVoice,count-Rate/2):count):Math.Min(count,count-quiet+Rate/2);
         int length=end-firstVoice;
-        double gain=Math.Clamp(20000d/Math.Max(peak,1),1,12);
+        double gain=autoLevel?Math.Clamp(20000d/Math.Max(peak,1),1,12):1;
         using(var w=new WaveFileWriter(new NAudio.Utils.IgnoreDisposeStream(buf),new WaveFormat(Rate,16,1))){
             for(int i=firstVoice;i<end;i++)samples[i]=(short)Math.Clamp(samples[i]*gain,-32768,32767);
             w.WriteSamples(samples,firstVoice,length);

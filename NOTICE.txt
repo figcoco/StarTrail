@@ -1,4 +1,4 @@
-StarTrail 1.6.0 — components and sources
+StarTrail 1.6.1 — components and sources
 
 Game reference data: 无限图鉴 (https://wuxianwow.com/), an unofficial player database.
 Optional read-only searches use https://wuxianwow.com/mcp. No database dump is bundled.

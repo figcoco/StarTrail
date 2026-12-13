@@ -10,6 +10,7 @@ public partial class CompanionWindow:Window
     readonly MainWindow host;
     readonly VoiceRack rack;
     readonly LocalEar ear=new();
+    readonly System.Windows.Threading.DispatcherTimer saveLevels=new(){Interval=TimeSpan.FromMilliseconds(350)};
     readonly Campfire camp=new();
     readonly Dialogue dialogue=new();
     List<long>? improvCalls;
@@ -34,7 +35,42 @@ public partial class CompanionWindow:Window
         };
         MaxHeight=Math.Max(MinHeight,SystemParameters.WorkArea.Height);
         SyncSettings();
-        Closing+=(_,e)=>{if(!shutdown){e.Cancel=true;Stop();Hide();}};
+        Gain.ValueChanged+=(_,_)=>LevelsChanged();
+        Volume.ValueChanged+=(_,_)=>LevelsChanged();
+        AutoLevel.Click+=(_,_)=>LevelsChanged();
+        saveLevels.Tick+=(_,_)=>FlushLevels();
+        Closing+=(_,e)=>{FlushLevels();if(!shutdown){e.Cancel=true;Stop();Hide();}};
+    }
+    void ShowLevels()
+    {
+        ear.InputGain=(int)Gain.Value;
+        ear.AutoLevel=AutoLevel.IsChecked==true;
+        GainLabel.Text=ear.InputGain==0?Ui.T("静音"):ear.InputGain+"%";
+        VolumeLabel.Text=Volume.Value==0?Ui.T("静音"):(int)Volume.Value+"%";
+    }
+    void LevelsChanged()
+    {
+        if(setting)return;
+        ShowLevels();
+        rack.SetLevels(ear.InputGain,(int)Volume.Value,ear.AutoLevel);
+        if(ear.InputGain==0&&ear.Listening){Stop();HintText(Ui.T("麦克风已静音，请调高麦克风增益。"));}
+        // Apply on the next audio buffer, but save just once per adjustment.
+        saveLevels.Stop();saveLevels.Start();
+    }
+    void FlushLevels()
+    {
+        if(!saveLevels.IsEnabled)return;
+        saveLevels.Stop();
+        try{rack.Change(rack.Settings);}
+        catch{HintText(Ui.T("本地配置保存失败。"));}
+    }
+    void ResetAudioClick(object sender,RoutedEventArgs e)
+    {
+        setting=true;
+        Gain.Value=100;Volume.Value=100;AutoLevel.IsChecked=true;
+        setting=false;
+        LevelsChanged();
+        HintText(Ui.T("已还原麦克风增益和播放音量。"));
     }
     internal void Finish(){shutdown=true;Stop();Close();}
     internal void Attach(string key,MemoryBook? fixture=null)
@@ -84,6 +120,9 @@ public partial class CompanionWindow:Window
     {
         setting=true;
         var devices=MicDevice.Available();
+        Gain.Value=rack.Settings.InputGain;Volume.Value=rack.Settings.PlaybackVolume;
+        AutoLevel.IsChecked=rack.Settings.AutoLevel;
+        ShowLevels();
         Inputs.ItemsSource=devices;
         Inputs.SelectedItem=rack.Settings.InputName==""?devices[0]:devices.FirstOrDefault(d=>d.Label==rack.Settings.InputName);
         Voices.ItemsSource=rack.Choices.ToArray();Voices.SelectedItem=rack.Active;
@@ -282,6 +321,7 @@ public partial class CompanionWindow:Window
     void StartListening(int turns,bool followUp=false)
     {
         if(!VoiceFocus||shutdown)return;
+        if(ear.InputGain==0){Report(Ui.T("麦克风已静音，请调高麦克风增益。"));return;}
         if(host.RequestBusy&&turns>=0){Report(Ui.T("订阅请求进行中，请稍后再说。"));return;}
         if(Inputs.SelectedIndex<0){Report(Ui.T("所选麦克风已断开，请在陪伴面板中重选。"));return;}
         Stop();
@@ -328,7 +368,7 @@ public partial class CompanionWindow:Window
         int id=generation;
         string caption=Ui.T("星径  ·  ")+answer;
         Line(Ui.T("星径"),answer);
-        if(!speak){host.Caption(caption);return null;}
+        if(!speak||rack.Muted){host.Caption(caption);return null;}
         host.Caption(Ui.T("正在准备语音…"));
         bool started=false;
         var error=await rack.Speak(answer,cue,localOnly:privateCommand,onStarted:duration=>{
@@ -370,7 +410,7 @@ public partial class CompanionWindow:Window
             var error=await PresentReply(answer,rack.Settings.ReadChat&&VoiceFocus,privateCommand:privateCommand);
             if(id!=generation)return;
             if(error!=null){VoiceStatus(error,true);HintText(error);return;}
-            resume=turns>1&&VoiceFocus&&ContinueTalk.IsChecked==true;
+            resume=turns>1&&VoiceFocus&&ear.InputGain>0&&ContinueTalk.IsChecked==true;
             if(resume)await Task.Delay(500);
         }catch(Exception ex){
             if(id==generation){string msg=ex is Notice?ex.Message:Ui.T("处理失败，请重试。");Report(msg);Line(Ui.T("提示"),msg);}

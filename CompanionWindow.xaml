@@ -1,9 +1,9 @@
 <Window xmlns:loc="clr-namespace:StarTrail" x:Class="StarTrail.CompanionWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
- Title="{loc:Tr '星径  ·  语音陪伴'}" Icon="{StaticResource Compass}" WindowStartupLocation="CenterOwner" Width="946" Height="696" MinWidth="735" MinHeight="514"
+ Title="{loc:Tr '星径  ·  语音陪伴'}" Icon="{StaticResource Compass}" WindowStartupLocation="CenterOwner" Width="946" Height="766" MinWidth="735" MinHeight="544"
  FontFamily="Microsoft YaHei UI" Background="#0C1622" Foreground="{StaticResource Ink}">
  <Viewbox Stretch="Uniform">
-  <Grid x:Name="Board" Width="920" Height="648" Background="#0C1622">
-   <Grid.RowDefinitions><RowDefinition Height="78"/><RowDefinition/><RowDefinition Height="46"/></Grid.RowDefinitions>
+  <Grid x:Name="Board" Width="920" Height="718" Background="#0C1622">
+   <Grid.RowDefinitions><RowDefinition Height="78"/><RowDefinition/><RowDefinition Height="70"/><RowDefinition Height="46"/></Grid.RowDefinitions>
    <DockPanel Margin="22,0">
     <Image Width="41" Height="41" Source="{StaticResource Compass}" Margin="0,0,14,0"/>
     <StackPanel VerticalAlignment="Center">
@@ -108,7 +108,27 @@
      </Border>
     </Grid>
    </Grid>
-   <TextBlock Grid.Row="2" Style="{StaticResource Small}" Margin="24,0" Text="{loc:Tr '本机听写 · 每轮最多截一张图、查两次无限图鉴（wuxianwow.com，仅发查询参数）。自动搭话不调用工具。'}"/>
+   <Border Grid.Row="2" Style="{StaticResource Panel}" Padding="17,0" Margin="22,12,22,0">
+    <Grid>
+     <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="135"/><ColumnDefinition Width="1"/><ColumnDefinition/><ColumnDefinition Width="85"/></Grid.ColumnDefinitions>
+     <DockPanel Margin="0,0,16,0" ToolTip="{loc:Tr '仅调节星径的麦克风输入，0% 关闭麦克风。声音失真时请降低增益。'}">
+      <TextBlock FontWeight="SemiBold" Text="{loc:Tr '麦克风增益'}"/>
+      <TextBlock x:Name="GainLabel" DockPanel.Dock="Right" Width="53" TextAlignment="Right" Foreground="{StaticResource Mint}"/>
+      <Slider x:Name="Gain" Minimum="0" Maximum="300" TickFrequency="5" IsSnapToTickEnabled="True" IsMoveToPointEnabled="True"
+              SmallChange="5" LargeChange="25" Margin="12,0,0,0" VerticalAlignment="Center" AutomationProperties.Name="{loc:Tr '麦克风增益'}"/>
+     </DockPanel>
+     <CheckBox x:Name="AutoLevel" Grid.Column="1" VerticalAlignment="Center" Content="{loc:Tr '自动增益'}" ToolTip="{loc:Tr '听写前自动放大较轻的语音。关闭后只使用手动增益。'}"/>
+     <Border Grid.Column="2" Background="#344C61" Margin="0,13"/>
+     <DockPanel Grid.Column="3" Margin="18,0,6,0" ToolTip="{loc:Tr '只影响星径的语音、路线和提示音，不影响游戏与系统音量。'}">
+      <TextBlock FontWeight="SemiBold" Text="{loc:Tr '播放音量'}"/>
+      <TextBlock x:Name="VolumeLabel" DockPanel.Dock="Right" Width="53" TextAlignment="Right" Foreground="{StaticResource Mint}"/>
+      <Slider x:Name="Volume" Minimum="0" Maximum="100" TickFrequency="1" IsSnapToTickEnabled="True" IsMoveToPointEnabled="True"
+              SmallChange="1" LargeChange="10" Margin="12,0,0,0" VerticalAlignment="Center" AutomationProperties.Name="{loc:Tr '播放音量'}"/>
+     </DockPanel>
+     <Button Grid.Column="4" Height="28" FontSize="12.5" HorizontalAlignment="Right" x:Name="ResetAudio" Click="ResetAudioClick" Content="{loc:Tr '还原'}" ToolTip="{loc:Tr '还原麦克风和播放音量，保留已选设备与音色。'}"/>
+    </Grid>
+   </Border>
+   <TextBlock Grid.Row="3" Style="{StaticResource Small}" Margin="24,0" Text="{loc:Tr '本机听写 · 每轮最多截一张图、查两次无限图鉴（wuxianwow.com，仅发查询参数）。自动搭话不调用工具。'}"/>
   </Grid>
  </Viewbox>
 </Window>

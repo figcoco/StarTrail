@@ -13,7 +13,21 @@ record Timbre(string Name,string Type,string Path="",string Prompt="",string Lan
 record VoiceSettings(Timbre? Selected=null,string Piper="",List<Timbre>? Extras=null,Dictionary<string,string>? Clips=null,
     bool ReadChat=true,bool Proactive=true,bool Shortcut=true,string InputName="",
     bool Continue=true,bool Improvise=true,bool PreferWindows=false,bool AllowState=true,bool AllowImage=true,bool CloudChatOnly=false,
-    bool MeloDefaultApplied=false,bool AllowDatabase=true);
+    bool MeloDefaultApplied=false,bool AllowDatabase=true,
+    int InputGain=100,int PlaybackVolume=100,bool AutoLevel=true);
+
+// Scale this app's samples only. WaveOut device volume could affect other applications.
+sealed class AppVolume(ISampleProvider source,Func<int> readVolume):ISampleProvider
+{
+    public WaveFormat WaveFormat=>source.WaveFormat;
+    public int Read(float[] buffer,int offset,int count)
+    {
+        int n=source.Read(buffer,offset,count);
+        float scale=Math.Clamp(readVolume(),0,100)/100f;
+        if(scale!=1f)for(int i=offset;i<offset+n;i++)buffer[i]*=scale;
+        return n;
+    }
+}
 
 sealed class VoiceRack
 {
@@ -21,14 +35,18 @@ sealed class VoiceRack
     const int MaxBytes=12*1024*1024;
     static readonly HttpClient Loopback=new(new HttpClientHandler{UseProxy=false,AllowAutoRedirect=false,UseCookies=false}){
         Timeout=TimeSpan.FromSeconds(22),MaxResponseContentBufferSize=MaxBytes};
-    public VoiceSettings Settings {get;private set;}=new();
+    volatile VoiceSettings settings=new();
+    public VoiceSettings Settings {get=>settings;private set=>settings=value;}
+    internal bool Muted=>Settings.PlaybackVolume<=0;
+    internal void SetLevels(int input,int output,bool autoLevel)=>Settings=Settings with{
+        InputGain=Math.Clamp(input,0,300),PlaybackVolume=Math.Clamp(output,0,100),AutoLevel=autoLevel};
     public string? Warning {get;private set;}
     public bool Busy=>playing!=null;
     public readonly List<Timbre> Builtin=[];
     readonly Timbre[] offline=LocalTts.Packs.Where(pack=>pack.Installed).SelectMany(pack=>pack.Presets).ToArray();
     readonly bool testMode;
     internal delegate Task Renderer(Timbre voice,string engine,string text,Action<TimeSpan> started,CancellationToken ct);
-    readonly Renderer render=Synthesize;
+    readonly Renderer render;
     internal VoiceRack(Renderer renderer):this(true){render=renderer;}
     public IEnumerable<Timbre> Choices=>offline.Concat(!testMode&&Doubao.Configured?Doubao.All:[])
         .Concat(Builtin).Concat(Settings.Extras??[]);
@@ -37,6 +55,7 @@ sealed class VoiceRack
     CancellationTokenSource? playing;
     public VoiceRack(bool test)
     {
+        render=Synthesize;
         testMode=test;
         try{
             foreach(var voice in WinSpeech.AllVoices.Where(v=>v.Language.StartsWith("zh",StringComparison.OrdinalIgnoreCase)).OrderByDescending(v=>v.Language=="zh-CN"))
@@ -53,7 +72,7 @@ sealed class VoiceRack
         hasMelo&&!settings.MeloDefaultApplied?settings with{Selected=null,MeloDefaultApplied=true}:settings;
     internal void PrepareReply(bool cue=false)
     {
-        if(testMode||!Settings.ReadChat)return;
+        if(testMode||Muted||!Settings.ReadChat)return;
         var voice=cue&&Settings.CloudChatOnly&&Active?.Type==Doubao.Type?Default:Active;
         LocalTts.For(voice)?.Prepare();
     }
@@ -148,13 +167,14 @@ sealed class VoiceRack
             try{File.Delete(wav);}catch{}
         }
     }
-    static async Task Play(WaveStream source,Action<TimeSpan> started,CancellationToken ct)
+    async Task Play(WaveStream source,Action<TimeSpan> started,CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
         using var output=new WaveOutEvent{DesiredLatency=90};
         var finished=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         output.PlaybackStopped+=(_,e)=>{if(e.Exception==null)finished.TrySetResult();else finished.TrySetException(e.Exception);};
-        output.Init(source);
+        var audio=new AppVolume(source.ToSampleProvider(),()=>Settings.PlaybackVolume);
+        output.Init(audio.ToWaveProvider16());
         ct.ThrowIfCancellationRequested();
         output.Play();
         try{started(source.TotalTime);await finished.Task.WaitAsync(ct);}finally{output.Stop();}
@@ -172,7 +192,7 @@ sealed class VoiceRack
             _=>throw new Notice(Ui.T("请重新选择音色。"))
         };
     }
-    static async Task Synthesize(Timbre v,string engine,string text,Action<TimeSpan> started,CancellationToken ct)
+    async Task Synthesize(Timbre v,string engine,string text,Action<TimeSpan> started,CancellationToken ct)
     {
         var bytes=await Audio(v,engine,text,ct);
         using var buf=new MemoryStream(bytes,false);
@@ -184,6 +204,7 @@ sealed class VoiceRack
         Action<TimeSpan>? onStarted=null)
     {
         Stop();
+        if(Muted)return preview?Ui.T("星径已静音，请调高播放音量。"):null;
         using var session=playing=new CancellationTokenSource(TimeSpan.FromSeconds(90));
         var ct=session.Token;
         var selected=Active;

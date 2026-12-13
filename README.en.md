@@ -23,6 +23,14 @@ A Windows desktop companion for **魔兽世界：无限**, the Chinese WoW Forev
 
 ![Sample in-game overlay](docs/images/overlay-en.png)
 
+## Microphone and volume
+
+In **Companion**, select a microphone and use **Test mic** to check levels and local dictation. The bottom controls apply immediately and save automatically without affecting Windows or game volume.
+
+- **Mic gain (0–300%)** defaults to 100%. Try 125% if quiet; lower it if audio clips. At 0%, the mic closes and the shortcut cannot reopen it.
+- **Auto gain** boosts quiet speech before dictation. Turn it off for manual control only.
+- **Playback (0–100%)** controls replies, route narration, event clips and previews. At zero, captions remain visible and new synthesis requests are skipped. **Reset** restores both levels to 100% and turns auto gain on without changing your device or voice.
+
 ## Gear and talent questions
 
 Enable **Companion → WoW DB**. Try “What does 旋风之斧 give me, and where do I get it?” or “What should my warrior take next for solo leveling at my current level?”

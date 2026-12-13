@@ -436,6 +436,51 @@ static class Verify
             VoiceRack.WithDefault(original,false)==original&&VoiceRack.WithDefault(JsonSerializer.Deserialize<VoiceSettings>(JsonSerializer.Serialize(picked))!,true)==picked,
             "Melo is applied once, without losing preferences or overriding later voice changes");
     }
+    static async Task LevelTests(MainWindow parent)
+    {
+        var defaults=JsonSerializer.Deserialize<VoiceSettings>("{}")!;
+        Pass(defaults is {InputGain:100,PlaybackVolume:100,AutoLevel:true},"existing profiles keep original mic and output levels");
+        var rack=new VoiceRack((_,_,_,_,_)=>throw new Exception("muted output requested synthesis"));
+        rack.Builtin.Add(new("test","Windows"));
+        var panel=new CompanionWindow(parent,rack);
+        panel.AutoLevel.IsChecked=false;
+        panel.Gain.Value=175;panel.Volume.Value=37;
+        var saved=JsonSerializer.Deserialize<VoiceSettings>(JsonSerializer.Serialize(rack.Settings))!;
+        Pass(saved is {InputGain:175,PlaybackVolume:37,AutoLevel:false}&&panel.GainLabel.Text=="175%"&&panel.VolumeLabel.Text=="37%",
+            "level controls round-trip without a microphone");
+        panel.Volume.Value=0;
+        Pass(rack.Muted&&await rack.Speak("静音")==null&&(await rack.Speak("试听",preview:true))?.Contains("静音")==true,
+            "muted speech skips synthesis including cloud preview");
+        panel.ResetAudio.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Pass(!rack.Muted&&rack.Settings is {InputGain:100,PlaybackVolume:100,AutoLevel:true}&&panel.AutoLevel.IsChecked==true,
+            "level reset restores gain, normalization and output");
+        panel.Finish();
+        Reject(()=>new LocalEar{InputGain=0}.Listen((_,_)=>{}),"muted mic blocked before opening a device");
+        static short[] Adjust(int percent,bool auto)
+        {
+            using var buffer=new MicBuffer();
+            short[] input=[1000,-2000,12000,-12000];
+            buffer.Push(System.Runtime.InteropServices.MemoryMarshal.AsBytes(input.AsSpan()),percent);
+            using var stream=buffer.Wave(auto);
+            using var reader=new WaveFileReader(stream);
+            byte[] pcm=new byte[8];reader.ReadExactly(pcm);
+            return System.Runtime.InteropServices.MemoryMarshal.Cast<byte,short>(pcm).ToArray();
+        }
+        Pass(Adjust(50,false).SequenceEqual(new short[]{500,-1000,6000,-6000})&&
+            Adjust(300,false).SequenceEqual(new short[]{3000,-6000,32767,-32768})&&Adjust(100,true)[2]==20000,
+            "PCM mic gain, saturating limits, optional normalization");
+        using var source=new RawSourceWaveStream(new MemoryStream([0,64,0,64,0,64]),new WaveFormat(16000,16,1));
+        int volume=100;
+        var playback=new AppVolume(source.ToSampleProvider(),()=>volume).ToWaveProvider16();
+        int ReadAt(int v){
+            volume=v;
+            var bytes=new byte[2];
+            if(playback.Read(bytes,0,2)!=2)throw new Exception("short playback");
+            return BitConverter.ToInt16(bytes);
+        }
+        Pass(ReadAt(100) is 16383 or 16384&&ReadAt(25) is 4095 or 4096&&ReadAt(0)==0,
+            "one live playback stream follows per-buffer app volume");
+    }
     static async Task PreviewTests(MainWindow parent)
     {
         var attempts=new List<string>();
@@ -464,7 +509,7 @@ static class Verify
              "no substitute on 403; requested: "+string.Join(" -> ",attempts)+"; played: "+string.Join(", ",played));
         Pass(panel.VoiceFeedback.Visibility==Visibility.Visible&&panel.VoiceFeedback.Text.Contains("403")&&
             panel.VoiceFeedback.Text.Contains("开通管理")&&!panel.Hint.Text.Contains("fixture-secret"),"403 explanation next to selector without reflecting response data");
-        Render(panel.Board,920,648,"preview-error");
+        Render(panel.Board,920,718,"preview-error");
         var message=await rack.Speak("普通回复");
         Pass(played.Count==1&&message?.Contains("403")==true&&message.Contains(played[0]),"normal chat still announces its actual fallback");
         denied=false;attempts.Clear();played.Clear();
@@ -640,7 +685,7 @@ static class Verify
         panel.Reference("https://wuxianwow.com/item/6975");
         panel.Line("星径","双手斧，加 16 力量和 15 耐力。完成「旋风武器」后选它。");
         panel.HintText("演示 · 可点击来源查看详情");
-        Render(panel.Board,920,648,"companion");
+        Render(panel.Board,920,718,"companion");
         var packs=new PacksWindow(rack);
         Render(packs.Board,592,650,"voice-packs");
         var cloud=new DoubaoWindow(rack,true);
@@ -691,7 +736,8 @@ static class Verify
             string sample=Path.GetFullPath("obj/voice-test."+ext);
             if(!File.Exists(sample))continue;
             using var clip=VoiceRack.OpenClip(sample);
-            Pass(clip.Read(new byte[2048],0,2048)>0,"decode event pack "+ext);
+            var mixed=new AppVolume(clip.ToSampleProvider(),()=>50).ToWaveProvider16();
+            Pass(mixed.Read(new byte[2048],0,2048)>0,"decode and mix event pack "+ext);
         }
         if(File.Exists("obj/voice-test.ogg")&&File.Exists("obj/voice-test.mp3")){
             File.Copy("obj/voice-test.ogg",Path.Combine(path,"升级.ogg"));
@@ -743,6 +789,7 @@ static class Verify
         File.WriteAllText("obj/verify.log","");
         Icon();
         var window=new MainWindow(true);
+        await LevelTests(window);
         await PreviewTests(window);
         await SpeechTimingTests(window);
         Render(window.Board,956,704,"welcome");
@@ -768,7 +815,7 @@ static class Verify
             englishChat.Reference("https://wuxianwow.com/talents/1");
             englishChat.Line("StarTrail","Try Two-Handed Weapon Specialization after 15 points in Arms.");
             englishChat.HintText("Demo · Open the source link to inspect the tree.");
-            Render(englishChat.Board,920,648,"companion-en");
+            Render(englishChat.Board,920,718,"companion-en");
             var englishPacks=new PacksWindow(voices);
             var englishCloud=new DoubaoWindow(voices,true);
             Render(englishPacks.Board,592,650,"voice-packs-en");
