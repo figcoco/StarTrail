@@ -8,7 +8,8 @@ record ChatCard(Guid Id,string PersonaId,string Notebook,bool General,string Tit
     public string Detail=>DateTimeOffset.FromUnixTimeSeconds(Updated).LocalDateTime.ToString("MM/dd HH:mm")+
         Ui.Pick($"  ·  {Count} 轮",$"  ·  {Count} turns");
 }
-record ChatIndex(bool SaveHistory,string Selected,List<Persona> Custom,List<ChatCard> Chats,Dictionary<string,Guid> Last);
+record ChatIndex(bool SaveHistory,string Selected,List<Persona> Custom,List<ChatCard> Chats,Dictionary<string,Guid> Last,
+    Dictionary<string,PersonaVoice>? Voices=null);
 
 // The encrypted index is small. Read or rewrite only the current 32-turn page while chatting.
 // Identifiers are generated locally; display names, prompts and window titles never enter paths.
@@ -67,7 +68,20 @@ sealed class ChatLibrary
         var pins=Notebook(id);
         Commit(index with{Selected=id});Pins=pins;
     }
-    public void SavePersona(string name,string style,string greeting,bool edit,Persona? source=null)
+    public PersonaVoice? VoiceFor(Persona profile)=>index.Voices?.GetValueOrDefault(profile.Id);
+    public PersonaVoice? Voice=>VoiceFor(Persona);
+    Dictionary<string,PersonaVoice> WithVoice(string id,PersonaVoice? voice)
+    {
+        var result=new Dictionary<string,PersonaVoice>(index.Voices??[]);
+        if(voice==null)result.Remove(id);else result[id]=voice;
+        return result;
+    }
+    public void SetPresetVoice(Persona preset,PersonaVoice? voice)
+    {
+        if(!presets.Contains(preset))throw new InvalidDataException();
+        Commit(index with{Voices=WithVoice(preset.Id,voice)});
+    }
+    public void SavePersona(string name,string style,string greeting,bool edit,Persona? source=null,PersonaVoice? voice=null)
     {
         name=Dialogue.Clean(name);style=style.Trim();greeting=Dialogue.Clean(greeting);
         if(name.Length is <1 or >32||style.Length is <1 or >700||greeting.Length>160)
@@ -77,10 +91,10 @@ sealed class ChatLibrary
         string id=edit?source.Id:Guid.NewGuid().ToString("N");
         if(All.Any(p=>p.Id!=id&&p.Name.Equals(name,StringComparison.OrdinalIgnoreCase)))
             throw new Notice(Ui.T("人设名称已存在，请换个名字。"));
-        var pins=Notebook(id);
+        var pins=edit?Pins:Notebook(id);
         var custom=index.Custom.Where(p=>p.Id!=id).ToList();
         custom.Insert(0,new(id,name,style,greeting));
-        Commit(index with{Selected=id,Custom=custom});Pins=pins;
+        Commit(index with{Selected=edit?index.Selected:id,Custom=custom,Voices=WithVoice(id,voice)});Pins=pins;
     }
     public void DeletePersona(Persona? source=null)
     {
@@ -92,7 +106,7 @@ sealed class ChatLibrary
         var removed=index.Chats.Where(x=>x.PersonaId==id).ToList();
         Commit(index with{
             Custom=index.Custom.Where(p=>p.Id!=id).ToList(),Selected=current?Persona.DefaultId:index.Selected,
-            Chats=index.Chats.Where(x=>x.PersonaId!=id).ToList(),
+            Chats=index.Chats.Where(x=>x.PersonaId!=id).ToList(),Voices=WithVoice(id,null),
             Last=index.Last.Where(x=>!x.Key.StartsWith(id+":",StringComparison.Ordinal)).ToDictionary()
         });
         if(current)Pins=original;

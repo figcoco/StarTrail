@@ -56,6 +56,8 @@ static partial class Verify
         Reject(()=>library.SavePersona("Aster","duplicate","",false),"reject duplicate persona names");
         var copy=library.Persona;
         library.SavePersona("Nova","persona-style-marker","updated",true,persona);
+        Pass(library.Persona.Id==copy.Id&&library.Pins.Notes.Count==0,"editing an inactive persona leaves current pins and draft scope alone");
+        library.Switch(persona.Id);
         library.DeletePersona(copy);
         Pass(!library.All.Any(p=>p.Id==copy.Id)&&library.Persona.Id==persona.Id,"manage inactive custom personas without editing the selected one");
         library=Open();
@@ -89,6 +91,105 @@ static partial class Verify
         library.Delete();
         Pass(Open().Active?.Id==second&&Open().List.Count()==1&&Directory.GetFiles(root,first.ToString("N")+"*",SearchOption.AllDirectories).Length==0,"delete chat and pages; resume remaining chat");
         Reject(()=>library.DeletePersona(),"protect built-in templates");
+        if(Path.GetDirectoryName(root)!=Path.GetFullPath("obj"))throw new InvalidDataException();
+        Directory.Delete(root,true);
+    }
+
+    static async Task PersonaVoiceTests(MainWindow main)
+    {
+        string root=Path.GetFullPath("obj/voice-profiles-"+Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(root);
+        var played=new List<Timbre>();
+        var rack=new VoiceRack((v,_,_,started,_)=>{
+            played.Add(v);started(TimeSpan.FromSeconds(.1));return Task.CompletedTask;
+        });
+        var global=new Timbre("global","Windows","fixture-global");
+        var local=new Timbre("local","Windows","fixture-local");
+        var v2=Doubao.Presets[1];
+        var v3=Doubao.Presets3[0];
+        rack.Builtin.Add(global);rack.Builtin.Add(local);
+        rack.Change(rack.Settings with{Selected=global,Extras=[v2,v3]});
+        var panel=new CompanionPanel(main,rack);
+        panel.Attach("voices",new MemoryBook("voices",root));
+        var library=panel.Library!;
+        Persona Get(string id)=>library.All.Single(p=>p.Id==id);
+        var original=Get("star");var second=Get("coach");
+        var indexFile=Path.Combine(root,"Conversations",library.Pins.AccountKey,"index.dat");
+        Data.Save(indexFile,new{SaveHistory=true,Selected=original.Id,Custom=Array.Empty<Persona>(),
+            Chats=Array.Empty<ChatCard>(),Last=new Dictionary<string,Guid>()},true);
+        var legacy=new ChatLibrary(new MemoryBook("voices",root),main.General);
+        Pass(legacy.Voice==null&&rack.Resolve(legacy.Voice)==global,"2.1.0 index without voice bindings uses unchanged global choice");
+        void Pick(PersonaEditor editor,Timbre voice){
+            editor.VoiceChoice.SelectedIndex=1+rack.Choices.ToList().IndexOf(voice);
+            Pass(editor.SelectedVoice?.Matches(voice)==true,"persona choice -> "+voice);
+        }
+        var preset=new PersonaEditor(library,rack,true,second);
+        Pass(preset.Alias.IsReadOnly&&preset.Remove.Visibility==Visibility.Collapsed&&preset.SelectedVoice==null,
+            "unchanged preset follows global voice without editing its personality");
+        Pick(preset,v2);
+        await preset.Preview();
+        Pass(played.Single()==v2&&rack.Active==global&&library.VoiceFor(second)==null,"preview uses exact draft speaker without saving");
+        preset.SaveChanges();preset.Close();
+        Pass(library.Persona==original&&library.Voice==null&&library.VoiceFor(second)?.Matches(v2)==true,
+            "save voice for inactive preset without switching chat");
+        var duplicate=new PersonaEditor(library,rack,true,second);
+        Pick(duplicate,local);
+        duplicate.CopyPreset.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Pass(duplicate.SelectedVoice?.Matches(local)==true&&!duplicate.Alias.IsReadOnly&&library.VoiceFor(second)?.Matches(v2)==true,
+            "copy preset keeps draft voice without mutating preset");
+        duplicate.Close();
+        var create=new PersonaEditor(library,rack,false,second);
+        Pass(create.SelectedVoice?.Matches(v2)==true,"inherit preset voice");
+        create.Templates.SelectedItem=original;
+        Pass(create.SelectedVoice==null,"changing template resets unsaved speaker");
+        Pick(create,v3);
+        create.Alias.Text="Saffron";create.SaveChanges();create.Close();
+        panel.ResetChat();
+        var custom=library.Persona;
+        library.New();library.Append(new("saved","answer",false,[]));
+        var thread=library.Active!.Id;
+        await panel.PresentReply("test",true);
+        await panel.PresentReply("test",true,"party");
+        await rack.Speak("route",route:true);
+        library.Switch(second.Id);panel.ResetChat();
+        await panel.PresentReply("test",true);
+        library.Switch(original.Id);panel.ResetChat();
+        await panel.PresentReply("test",true);
+        Pass(played.SequenceEqual(new[]{v2,v3,v3,global,v2,global})&&rack.Active==global,
+            "speech follows persona, including same-name Doubao versions; routes use global");
+        library.Switch(custom.Id);panel.ResetChat();
+        rack.Change(rack.Settings with{CloudChatOnly=true});
+        await panel.PresentReply("test",true,"party");
+        await panel.PresentReply("test",true,privateCommand:true);
+        Pass(played.TakeLast(2).All(v=>v.Type!=Doubao.Type),"persona cannot override cue or private speech restrictions");
+        var edit=new PersonaEditor(library,rack,true);
+        Pick(edit,local);edit.SaveChanges();edit.Close();
+        var restored=new ChatLibrary(new MemoryBook("voices",root),main.General);
+        Pass(restored.Voice?.Matches(local)==true&&restored.Active?.Id==thread&&restored.VoiceFor(second)?.Matches(v2)==true,
+            "preset and edited persona voices survive restart with original thread");
+        var copy=new PersonaEditor(library,rack,false,custom);
+        copy.SaveChanges();copy.Close();
+        Pass(library.Voice?.Matches(local)==true&&library.Active==null,"clone inherits custom voice only, no chats");
+        var cloned=library.Persona;
+        library.DeletePersona();
+        Pass(library.VoiceFor(cloned)==null&&library.VoiceFor(custom)?.Matches(local)==true,"deleting persona clears only its voice binding");
+        var other=new ChatLibrary(new MemoryBook("different",root),main.General);
+        Pass(other.VoiceFor(second)==null,"persona voices isolated by account");
+        rack.Change(rack.Settings with{Selected=v3,Extras=[v3]});
+        rack.Change(rack.Settings with{Clips=new(){["fixture"]=Path.Combine(root,"missing.wav")}});
+        var clipError=await rack.Speak("preview","fixture",preview:true,voice:library.Voice);
+        Pass(clipError==Ui.T("提示音试听失败，请检查文件和输出设备。"),"cue preview reaches the clip even without a matching speaker");
+        var missing=new PersonaEditor(library,rack,true,second);
+        Pass(!missing.PlayVoice.IsEnabled&&missing.SelectedVoice?.Matches(v2)==true,"unavailable binding shown, not silently replaced");
+        missing.SaveChanges();missing.Close();
+        library.Switch(second.Id);panel.ResetChat();
+        await panel.PresentReply("missing pack",true);
+        Pass(played.Last().Type!=Doubao.Type&&library.Voice?.Matches(v2)==true,"unavailable voice falls back locally rather than to paid global voice");
+        var reset=new PersonaEditor(library,rack,true,second);
+        reset.VoiceChoice.SelectedIndex=0;reset.SaveChanges();reset.Close();
+        await panel.PresentReply("use global",true);
+        Pass(played.Last()==v3&&library.Voice==null,"reset to global removes override");
+        panel.Finish();
         if(Path.GetDirectoryName(root)!=Path.GetFullPath("obj"))throw new InvalidDataException();
         Directory.Delete(root,true);
     }
@@ -131,14 +232,16 @@ static partial class Verify
         Click(Group("star").Toggle);
         Click(Row(weekend));
         Pass(library.Active?.Id==weekend.Id,"open thread directly in a different group "+suffix);
-        var dialog=new PersonaEditor(library,false,template);
+        var dialog=new PersonaEditor(library,panel.VoicesForEditor,false,template);
         dialog.Templates.SelectedItem=library.All.First(p=>p.Id=="coach");
         Pass(dialog.Prompt.Text==((Persona)dialog.Templates.SelectedItem).Style,"template picker populates the editor "+suffix);
         dialog.Templates.SelectedItem=template;
         dialog.Alias.Text=Ui.Pick("阿岚 · 建筑搭档","Lan · Builder");
         dialog.Prompt.Text=Ui.Pick("擅长生存建造的探索向导。根据我手头的材料给建议，一次只讲一步。遇到解谜先给线索，等我追问再说答案。","A survival building guide. Work with the materials I have and explain one step at a time. Offer hints first, then the full solution if I ask.");
         dialog.Greeting.Text=Ui.Pick("这次准备把家建在哪儿？","Where shall we build our base this time?");
-        Render(dialog.Board,590,580,"persona"+suffix);
+        var speaker=panel.VoicesForEditor.Choices.ToList().IndexOf(LocalTts.Kokoro.Presets[4]);
+        if(speaker>=0)dialog.VoiceChoice.SelectedIndex=speaker+1;
+        Render(dialog.Board,590,652,"persona"+suffix);
         dialog.Close();
         Click(Group("scout").Compose);
         panel.RecordExchange(Ui.Pick("雪山小屋怎么选址？","Picking a cabin site"),Ui.Pick("找块靠水的平地。","Try a flat spot near water."),true);

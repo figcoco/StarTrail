@@ -865,6 +865,7 @@ static partial class Verify
         var window=new MainWindow(true);
         await LevelTests(window);
         await PreviewTests(window);
+        await PersonaVoiceTests(window);
         await SpeechTimingTests(window);
         Render(window.Board,1096,696,"welcome");
         window.ForVerification();

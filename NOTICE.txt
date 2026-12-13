@@ -1,4 +1,4 @@
-StarTrail 2.1.0 — components and sources
+StarTrail 2.1.1 — components and sources
 
 Optional online services
 ChatGPT sign-in or user-configured OpenAI Chat Completions compatible endpoints.

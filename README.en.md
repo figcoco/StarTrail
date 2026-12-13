@@ -4,14 +4,14 @@
 
 A Windows game companion. **Any game** supports on-demand screenshots of a selected window, web search, voice and text chat, custom personas and separate chat histories. **WoW: Infinite** adds leveling guidance, quest tracking, event banter and a game database for the Chinese 魔兽世界：无限 client. StarTrail offers advice, not game inputs.
 
-## Download v2.1.0 · Windows x64
+## Download v2.1.1 · Windows x64
 
 | Edition | Which one should I use? |
 | --- | --- |
-| **[Download Portable ZIP](https://github.com/figcoco/StarTrail/releases/download/v2.1.0/StarTrail-2.1.0-Portable-win-x64.zip)** (recommended, ~500 MiB) | Best for a first install or a new PC. Includes the .NET runtime, SenseVoice Mandarin dictation and local MeloTTS and Kokoro voices |
-| [Download Lite ZIP](https://github.com/figcoco/StarTrail/releases/download/v2.1.0/StarTrail-2.1.0-win-x64.zip) (~16 MiB) | Requires the [.NET 9 Desktop Runtime x64](https://dotnet.microsoft.com/download/dotnet/9.0). Uses Windows Chinese speech components instead of bundled speech models |
+| **[Download Portable ZIP](https://github.com/figcoco/StarTrail/releases/download/v2.1.1/StarTrail-2.1.1-Portable-win-x64.zip)** (recommended, ~500 MiB) | Best for a first install or a new PC. Includes the .NET runtime, SenseVoice Mandarin dictation and local MeloTTS and Kokoro voices |
+| [Download Lite ZIP](https://github.com/figcoco/StarTrail/releases/download/v2.1.1/StarTrail-2.1.1-win-x64.zip) (~16 MiB) | Requires the [.NET 9 Desktop Runtime x64](https://dotnet.microsoft.com/download/dotnet/9.0). Uses Windows Chinese speech components instead of bundled speech models |
 
-Both editions include the game add-on. **Extract the entire ZIP**, then launch `StarTrail.exe`. Existing StarTrailState 1.2.1 installations still work. [Release notes and SHA-256 checksums](https://github.com/figcoco/StarTrail/releases/tag/v2.1.0)
+Both editions include the game add-on. **Extract the entire ZIP**, then launch `StarTrail.exe`. Existing StarTrailState 1.2.1 installations still work. [Release notes and SHA-256 checksums](https://github.com/figcoco/StarTrail/releases/tag/v2.1.1)
 
 **Upgrading from 1.x?** Close the old app and extract this release manually into a new folder. Existing settings, sign-ins and memories stay with the same Windows account. From 2.0, go to **Settings → Language & updates** for English or Chinese and startup checks. When GitHub has a newer stable release, choose **Update & restart** to download the same edition, verify its size, SHA-256 and version, and launch from a new sibling folder. The old folder stays in place; point your shortcuts to the new one.
 
@@ -28,6 +28,8 @@ Both editions include the game add-on. **Extract the entire ZIP**, then launch `
 ## Personas and chat history
 
 Choose from six presets: StarTrail, Lan, Flint, Sunny, Sage and Breeze. **New persona** opens an editor where you can start from any preset or custom persona. Give it a name, speaking style and greeting. Copies inherit no conversations or memories. Use **…** beside a preset to make a copy or beside a custom persona to edit or delete it.
+
+**Give each persona a voice.** Choose a speaker in **New persona** or **… → Voice**, then test and save it. All six presets can have their own voices. Copies inherit the template’s voice and can change it independently. Existing personas use **Use global voice** by default. Chats and event banter follow the persona; route narration uses the global selection.
 
 ![Create a new persona from a template](docs/images/persona-en.png)
 

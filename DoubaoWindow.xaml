@@ -31,7 +31,7 @@
       <TextBlock Style="{StaticResource Small}" TextWrapping="Wrap" LineHeight="19" Text="{loc:Tr '请使用豆包语音控制台中已开通所选模型的项目密钥，不是方舟密钥。两个版本共用一份密钥，仅加密保存在当前 Windows 账户。'}"/>
       <Border Margin="0,12,0,12" Height="1" Background="#32495D"/>
       <CheckBox x:Name="ChatOnly" Content="{loc:Tr '仅聊天回复用豆包，路线和主动搭话用本机音色'}"/>
-      <TextBlock Margin="0,10,0,0" TextWrapping="Wrap" FontSize="13" LineHeight="20" Text="{loc:Tr '豆包试听和朗读会将文字发给火山引擎，单独计费。保存设置不会发起合成。想全天免费朗读，在陪伴面板选本机音色即可。'}"/>
+      <TextBlock Margin="0,10,0,0" TextWrapping="Wrap" FontSize="13" LineHeight="20" Text="{loc:Tr '豆包试听和朗读会将文字发给火山引擎，单独计费。切换全局声线不会覆盖人设声线。如需离线朗读，请同时检查两处设置。'}"/>
       <DockPanel Margin="0,9,0,0">
        <Button DockPanel.Dock="Right" Click="BillingClick" Height="28" FontSize="12.5" Content="{loc:Tr '计费说明 ↗'}"/>
        <TextBlock Style="{StaticResource Small}" Text="{loc:Tr '费用与 ChatGPT 订阅分开，两个版本按各自规则计费。'}"/>

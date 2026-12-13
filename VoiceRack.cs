@@ -10,6 +10,13 @@ record Timbre(string Name,string Type,string Path="",string Prompt="",string Lan
 {
     public override string ToString()=>Type==Doubao.Type?Doubao.Label(this):Type+"  /  "+(Type is "MeloTTS" or "Kokoro"?Ui.T(Name):Name);
 }
+// Reference an installed speaker, not the voice pack's prompt, service configuration or keys.
+// Engine + path is the speaker ID for packaged/cloud voices and the registration key for external packs.
+record PersonaVoice(string Type,string Path,string Name)
+{
+    internal static PersonaVoice From(Timbre voice)=>new(voice.Type,voice.Path,voice.Name);
+    internal bool Matches(Timbre voice)=>Type==voice.Type&&Path==voice.Path;
+}
 record VoiceSettings(Timbre? Selected=null,string Piper="",List<Timbre>? Extras=null,Dictionary<string,string>? Clips=null,
     bool ReadChat=true,bool Proactive=true,bool Shortcut=true,string InputName="",
     bool Continue=true,bool Improvise=true,bool PreferWindows=false,bool AllowState=true,bool AllowImage=true,bool CloudChatOnly=false,
@@ -94,11 +101,17 @@ sealed class VoiceRack
     // Switch existing installs once. Subsequent manual choices survive restart, including cloud voices.
     internal static VoiceSettings WithDefault(VoiceSettings settings,bool hasMelo)=>
         hasMelo&&!settings.MeloDefaultApplied?settings with{Selected=null,MeloDefaultApplied=true}:settings;
-    internal void PrepareReply(bool cue=false)
+    internal Timbre? Resolve(PersonaVoice? voice)=>voice==null?Active:Choices.FirstOrDefault(voice.Matches);
+    Timbre? ForPlayback(Timbre? resolved,bool localOnly,bool eventOrRoute)
+    {
+        // A missing explicit voice must never silently opt the persona into a paid global voice.
+        if(resolved==null||resolved.Type==Doubao.Type&&(localOnly||Settings.CloudChatOnly&&eventOrRoute))return Default;
+        return resolved;
+    }
+    internal void PrepareReply(PersonaVoice? voice=null,bool cue=false)
     {
         if(testMode||Muted||!Settings.ReadChat)return;
-        var voice=cue&&Settings.CloudChatOnly&&Active?.Type==Doubao.Type?Default:Active;
-        LocalTts.For(voice)?.Prepare();
+        LocalTts.For(ForPlayback(Resolve(voice),false,cue))?.Prepare();
     }
     public void Change(VoiceSettings settings){if(!testMode)Data.Save(FileName,settings,true);Settings=settings;}
     public void Stop(){var previous=playing;playing=null;previous?.Cancel();}
@@ -225,14 +238,15 @@ sealed class VoiceRack
     }
     // Single output bus for coaching, dialogue and cues. Never play two voices at once.
     public async Task<string?> Speak(string text,string? cue=null,bool localOnly=false,bool preview=false,bool route=false,
-        Action<TimeSpan>? onStarted=null)
+        Action<TimeSpan>? onStarted=null,PersonaVoice? voice=null)
     {
         Stop();
         if(Muted)return preview?Ui.T("星径已静音，请调高播放音量。"):null;
+        var resolved=Resolve(voice);
+        if(preview&&cue==null&&resolved==null)return Ui.T("声线不可用，请重新选择。");
         using var session=playing=new CancellationTokenSource(TimeSpan.FromSeconds(90));
         var ct=session.Token;
-        var selected=Active;
-        if(selected?.Type==Doubao.Type&&(localOnly||Settings.CloudChatOnly&&(route||cue!=null)))selected=Default;
+        var selected=ForPlayback(resolved,localOnly,route||cue!=null);
         var engine=Settings.Piper;
         var clip=cue!=null?Settings.Clips?.GetValueOrDefault(cue):null;
         if(preview&&cue==null&&selected!=null&&LocalTts.For(selected)!=null){

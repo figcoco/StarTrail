@@ -203,6 +203,7 @@ public partial class CompanionPanel:UserControl
         Inputs.ItemsSource=devices;
         Inputs.SelectedItem=rack.Settings.InputName==""?devices[0]:devices.FirstOrDefault(d=>d.Label==rack.Settings.InputName);
         Voices.ItemsSource=rack.Choices.ToArray();Voices.SelectedItem=rack.Active;
+        UpdateVoiceLabel();
         ReadChat.IsChecked=rack.Settings.ReadChat;Proactive.IsChecked=rack.Settings.Proactive;Shortcut.IsChecked=rack.Settings.Shortcut;
         SyncRounds();
         AllowWeb.IsChecked=rack.Settings.AllowWeb;
@@ -279,12 +280,21 @@ public partial class CompanionPanel:UserControl
         VoiceFeedback.Visibility=text==""?Visibility.Collapsed:Visibility.Visible;
         EventNote.Visibility=text==""?Visibility.Visible:Visibility.Collapsed;
     }
+    void UpdateVoiceLabel()
+    {
+        var voice=Library?.Voice;
+        PersonaVoiceLabel.Visibility=VisibleIf(voice!=null);
+        if(voice==null){PersonaVoiceLabel.Text="";return;}
+        var speaker=rack.Resolve(voice);
+        PersonaVoiceLabel.Text=Ui.T("角色声线")+" · "+Speaker+"   /   "+(speaker?.ToString()??Ui.T("不可用"))+
+            (speaker?.Type==Doubao.Type?Ui.T(" · 豆包单独计费"):"");
+    }
     void VoiceHint()
     {
         bool cloud=rack.Active?.Type==Doubao.Type;
         VoiceStatus(cloud?(rack.Settings.CloudChatOnly?Ui.T("仅对话回复和试听使用豆包。路线、主动搭话在本机朗读。"):Ui.T("点「试听」验证当前音色。豆包按朗读文字单独计费。")):
-            LocalTts.For(rack.Active)!=null?Ui.T("本机离线朗读 · 不使用豆包额度，无需 API Key。"):"");
-        HintText(Ui.T("当前音色：")+rack.Active+(cloud?Ui.T(" · 朗读文字将交给火山引擎合成。"):""));
+            LocalTts.For(rack.Active)!=null?Ui.T("全局声线为本机音色。单独设置的角色声线不变。"):"");
+        HintText(Ui.T("全局声线：")+rack.Active+(cloud?Ui.T(" · 朗读文字将交给火山引擎合成。"):""));
     }
     void DoubaoClick(object sender,RoutedEventArgs e)
     {
@@ -433,7 +443,7 @@ public partial class CompanionPanel:UserControl
                 }
                 _=Submit(text!,turns);
             },followUp,device:rack.Settings.InputName,keepWaiting:keepWaiting);
-            if(turns>0)rack.PrepareReply();
+            if(turns>0)rack.PrepareReply(Library?.Voice);
             UpdateControls();MeterText.Text=Ui.T("等你说话");
             Report(turns<0?Ui.T("本地测麦中，请说「能听到我说话吗」，测试不会发送。"):
                 keepWaiting?Ui.T("持续监听中 · 静音时等待，按停止关麦。"):Ui.T("正在听  ·  停顿后发送，按停止取消。"));
@@ -458,7 +468,7 @@ public partial class CompanionPanel:UserControl
         if(!speak||rack.Muted){host.Caption(caption);return null;}
         host.Caption(Ui.T("正在准备语音…"));
         bool started=false;
-        var error=await rack.Speak(answer,cue,localOnly:privateCommand,onStarted:duration=>{
+        var error=await rack.Speak(answer,cue,localOnly:privateCommand,voice:Library?.Voice,onStarted:duration=>{
             if(id!=generation||shutdown)return;
             started=true;
             host.Caption(caption,duration);
@@ -486,7 +496,7 @@ public partial class CompanionPanel:UserControl
                 HintText(Ui.T("本机记忆指令  ·  未使用订阅"));
             }else{
                 Report(Ui.T("星径正在想  ·  ")+Dialogue.Short(text,46));
-                if(VoiceFocus)rack.PrepareReply();
+                if(VoiceFocus)rack.PrepareReply(Library?.Voice);
                 var response=await host.Chat(text,book?.Context(text,host.General)??"",HistoryContext(text));
                 if(id!=generation)return;
                 answer=Dialogue.Short(Dialogue.Clean(response.Text),180);
@@ -529,7 +539,7 @@ public partial class CompanionPanel:UserControl
             try{
                 string topic=Campfire.Events[r.Kind];
                 string prompt="请作为队友主动搭话，刚发生的事件："+topic+"。结合状态或记忆，聊一句自然、轻松、有意思的话，不照搬历史，不报告数据，不超过45字。";
-                rack.PrepareReply(cue:true);
+                rack.PrepareReply(Library?.Voice,cue:true);
                 var reply=await host.Chat(prompt,book?.Context(topic)??"",HistoryContext(topic),automatic:true);
                 if(id!=generation)return;
                 if(!string.IsNullOrWhiteSpace(reply.Text))r=r with {Text=Dialogue.Short(Dialogue.Clean(reply.Text),90)};

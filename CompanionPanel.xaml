@@ -89,7 +89,7 @@
      <Border Style="{StaticResource Panel}" Padding="20,16">
       <StackPanel>
        <DockPanel>
-        <TextBlock FontSize="15" FontWeight="Bold" Text="{loc:Tr '声音与节奏'}"/>
+        <TextBlock FontSize="15" FontWeight="Bold" Text="{loc:Tr '全局声线与朗读'}" ToolTip="{loc:Tr '点侧栏人设右侧的「…」可单独设置声线。'}"/>
         <Button Click="PacksClick" DockPanel.Dock="Right" Margin="7,0,0,0" Height="28" FontSize="12.5" Content="{loc:Tr '管理语音包'}"/>
         <Button Click="DoubaoClick" Height="28" FontSize="12.5" HorizontalAlignment="Right" Foreground="{StaticResource Mint}" Content="{loc:Tr '豆包语音'}"/>
        </DockPanel>
@@ -97,6 +97,7 @@
         <Button Click="PreviewClick" DockPanel.Dock="Right" Height="34" Margin="7,0,0,0" Content="{loc:Tr '试听'}"/>
         <ComboBox x:Name="Voices" SelectionChanged="SelectVoice"/>
        </DockPanel>
+       <TextBlock x:Name="PersonaVoiceLabel" Style="{StaticResource Small}" Foreground="{StaticResource Gold}" Margin="0,0,0,10" Visibility="Collapsed" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
        <TextBlock x:Name="VoiceFeedback" Visibility="Collapsed" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" LineHeight="18" Height="36" Margin="0,0,0,10" FontSize="12.5" Foreground="{StaticResource Gold}"/>
        <DockPanel Margin="0,0,0,12">
         <CheckBox x:Name="ReadChat" Click="Preferences" Content="{loc:Tr '朗读回复'}"/>

@@ -14,7 +14,7 @@ public partial class PersonaGroup:UserControl
         Profile=profile;
         Label.Text=profile.Name;
         Pick.ToolTip=profile.Style;
-        Manage.ToolTip=profile.BuiltIn?Ui.T("从此模板新建人设"):Ui.T("编辑人设");
+        Manage.ToolTip=profile.BuiltIn?Ui.T("设置声线或复制预设"):Ui.T("编辑人设和声线");
         AutomationProperties.SetName(Manage,Manage.ToolTip.ToString()+" · "+profile.Name);
         AutomationProperties.SetName(Pick,profile.Name);
         if(temporary)Compose.ToolTip=Ui.T("临时对话");

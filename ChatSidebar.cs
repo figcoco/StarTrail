@@ -80,7 +80,7 @@ public partial class MainWindow
                 else Go("chat");
             };
             group.Compose.Click+=(_,_)=>Open(create:true);
-            group.Manage.Click+=(_,_)=>companion?.OpenEditor(!profile.BuiltIn,profile);
+            group.Manage.Click+=(_,_)=>companion?.OpenEditor(true,profile);
             if(selected)target=group.Header;
             if(!open)continue;
             if(cards.Length==0)group.AddRow(library.Enabled?Ui.T("＋  新对话"):Ui.T("＋  临时对话"),()=>Open(create:true));
@@ -119,6 +119,7 @@ public partial class CompanionPanel
     internal ChatLibrary? Library {get;private set;}
     readonly List<ChatLink> currentLinks=[];
     int olderCount;
+    internal VoiceRack VoicesForEditor=>rack;
     string Speaker=>Library?.Persona.Name??Ui.T("星径");
     internal void Activate(Action<ChatLibrary> action)
     {
@@ -134,7 +135,7 @@ public partial class CompanionPanel
     {
         if(Library==null)return;
         Stop();
-        var editor=new PersonaEditor(Library,edit,source){Owner=host};
+        var editor=new PersonaEditor(Library,rack,edit,source){Owner=host};
         editor.ShowDialog();
         SyncAfterEditor();
     }
@@ -155,6 +156,7 @@ public partial class CompanionPanel
         HistoryHelp.Text=Library?.Enabled==true?
             Ui.T("按账号、人设、游戏模式和笔记本分开保存。重新打开对话会自动带上最近消息和相关旧对话片段。"):
             Ui.T("仅本次临时聊天，已有历史保留但不读取。重新开启后可继续旧对话。");
+        UpdateVoiceLabel();
         PinHeading.Text=Ui.T("固定记忆")+"  ·  "+Speaker;
     }
     void HistoryChanged(object sender,RoutedEventArgs e)

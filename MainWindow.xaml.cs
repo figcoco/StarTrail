@@ -57,7 +57,7 @@ public partial class MainWindow:Window
     nint Hwnd=>new WindowInteropHelper(this).Handle;
     static long Now=>DateTimeOffset.UtcNow.ToUnixTimeSeconds();
     static Guide Initial=>new(Ui.T("准备就绪"),Ui.T("星径状态  /  独立插件"),Ui.T("让 AI 选择下一步"),Ui.T("先安装「星径状态」，再开始本地跟随"),Ui.T("插件只显示数据条，星径在本机还原角色状态和任务日志。"),
-        Ui.T("连接模型后，按 Ctrl + Alt + R 请 AI 判断"),Ui.T("也可开启自动判断，状态变化后按需规划"),Ui.T("兼容原「同行升级」数据条，两种数据条只启用一个。"));
+        Ui.T("连接模型后，按 Ctrl + Alt + R 请 AI 判断"),Ui.T("也可开启自动判断，状态变化后按需规划"),"");
     internal void ForVerification(){ Bind(Example); LiveState.Text=Ui.T("游戏已就绪"); Games.ItemsSource=new[]{Ui.T("Wow  ·  示例窗口")}; Games.SelectedIndex=0; }
     internal static Guide Example=>new(Ui.T("演示 · AI 判断"),Ui.T("Lv.14    西部荒野   55.6, 47.3"),Ui.T("交付 · 返回营地"),Ui.T("西部荒野    56.0, 48.2"),Ui.T("先交任务腾出日志位，再接当前对话里的任务。"),Ui.T("接取 · 新的委托"),Ui.T("推进 · 清理荒野"),Ui.T("你就在交付点附近。先交再接，省一次回头路。"));
     public MainWindow(bool test)

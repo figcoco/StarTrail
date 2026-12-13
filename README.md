@@ -4,14 +4,14 @@
 
 在 Windows 上边玩边聊。**通用游戏**模式可以看你选中的窗口、联网查攻略、语音问答，支持自定义人设和多段独立对话；**魔兽世界：无限**模块在此基础上增加升级规划、任务进度、事件陪聊和无限图鉴。星径只提供建议，不操作游戏。
 
-## 下载 v2.1.0 · Windows x64
+## 下载 v2.1.1 · Windows x64
 
 | 选择版本 | 适合谁 |
 | --- | --- |
-| **[下载完整便携版 ZIP](https://github.com/figcoco/StarTrail/releases/download/v2.1.0/StarTrail-2.1.0-Portable-win-x64.zip)**（推荐，约 500 MiB） | 首次使用或换电脑。内置 .NET 运行时、SenseVoice 中文听写和 MeloTTS、Kokoro 本机语音 |
-| [下载轻量版 ZIP](https://github.com/figcoco/StarTrail/releases/download/v2.1.0/StarTrail-2.1.0-win-x64.zip)（约 16 MiB） | 已安装 [.NET 9 桌面运行时 x64](https://dotnet.microsoft.com/download/dotnet/9.0)。使用 Windows 中文语音组件，不含离线语音模型包 |
+| **[下载完整便携版 ZIP](https://github.com/figcoco/StarTrail/releases/download/v2.1.1/StarTrail-2.1.1-Portable-win-x64.zip)**（推荐，约 500 MiB） | 首次使用或换电脑。内置 .NET 运行时、SenseVoice 中文听写和 MeloTTS、Kokoro 本机语音 |
+| [下载轻量版 ZIP](https://github.com/figcoco/StarTrail/releases/download/v2.1.1/StarTrail-2.1.1-win-x64.zip)（约 16 MiB） | 已安装 [.NET 9 桌面运行时 x64](https://dotnet.microsoft.com/download/dotnet/9.0)。使用 Windows 中文语音组件，不含离线语音模型包 |
 
-两个版本都包含游戏插件。下载后**完整解压**，打开 `StarTrail.exe`。已有 1.2.1 版状态插件可继续使用。[更新说明与 SHA-256 校验值](https://github.com/figcoco/StarTrail/releases/tag/v2.1.0)
+两个版本都包含游戏插件。下载后**完整解压**，打开 `StarTrail.exe`。已有 1.2.1 版状态插件可继续使用。[更新说明与 SHA-256 校验值](https://github.com/figcoco/StarTrail/releases/tag/v2.1.1)
 
 **从 1.x 升级：** 先关闭旧版，手动下载这次更新，解压到新目录。沿用当前 Windows 用户的设置、账号和记忆。2.0 起可在「设置 → 语言与更新」切换中英文和管理启动检查。发现 GitHub 新稳定版时，点「更新并重启」下载同类型 ZIP，核验大小、SHA-256 和版本，在原目录旁解压启动。旧目录保留，原有快捷方式请改指向新目录。
 
@@ -28,6 +28,8 @@
 ## 人设与对话历史
 
 内置星径、岚、砾、小满、墨书和晚风 6 个预设。点 **新建人设**，任选预设或自己建过的人设当模板，改名字、说话方式和开场白。新角色只复制人设，不带走旧对话或固定记忆。点人设右侧的 **…** 可从预设创建副本，或编辑、删除自建人设。
+
+**每个人设都有自己的声线。** 在「新建人设」或人设旁的 **… → 角色声线** 里选择、试听并保存。6 个预设也能直接换声音。副本会带入模板的声线，可单独修改。默认「跟随全局」沿用原设置；聊天和主动搭话随人设切换，路线仍用全局声线。
 
 ![基于已有模板新建人设](docs/images/persona.png)
 
