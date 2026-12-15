@@ -212,7 +212,9 @@
        <TextBlock Text="{loc:Tr '字号'}" Style="{StaticResource Small}" Margin="0,0,10,0"/>
        <Slider x:Name="Zoom" Minimum="0.8" Maximum="1.5" Value="1" TickFrequency="0.1" IsSnapToTickEnabled="True" VerticalAlignment="Center" ValueChanged="ZoomChanged"/>
       </DockPanel>
-       <TextBlock Style="{StaticResource Label}" Text="{loc:Tr '关闭鼠标穿透可拖动悬浮窗。Ctrl + Alt + H 切换显示。'}"/>
+       <TextBlock Style="{StaticResource Label}" TextWrapping="Wrap" Text="{loc:Tr '关闭鼠标穿透可拖动悬浮窗。Ctrl + Alt + H 切换显示。'}"/>
+       <CheckBox x:Name="StayResident" Margin="0,20,0,0" Click="ResidentClick" Content="{loc:Tr '切出游戏后保留悬浮窗和语音'}"/>
+       <TextBlock Style="{StaticResource Label}" TextWrapping="Wrap" Margin="0,8,0,0" Text="{loc:Tr '切到桌面、截图或最小化游戏时，已开启的麦克风会继续听写并发送。按 Ctrl + Alt + H 隐藏并关麦。切回游戏后恢复自动读取。'}"/>
       </StackPanel>
      </Border>
      <Border x:Name="GuidePage" Style="{StaticResource Panel}" Padding="26" Visibility="Collapsed">

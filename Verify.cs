@@ -169,13 +169,13 @@ static partial class Verify
         Pass(nav.Deviation!=null,"changed roster requests new plan");
         return frame;
     }
-    static MicBuffer SimulateMic(byte[] wave,float gain=1f,bool background=false,bool longWait=false)
+    static MicBuffer SimulateMic(byte[] wave,float gain=1f,bool background=false,bool longWait=false,bool interrupt=false)
     {
         using var pcm=new WaveFileReader(new MemoryStream(wave,false));
         var resampled=new WdlResamplingSampleProvider(pcm.ToSampleProvider(),16000);
         var format=new SampleToWaveProvider16(new VolumeSampleProvider(resampled){Volume=gain});
         var chunk=new byte[1600];
-        var recorded=new MicBuffer(longWait);
+        var recorded=new MicBuffer(longWait,interrupt||background?new PlaybackReference():null);
         if(longWait){
             for(int i=0;i<1200&&!recorded.Finished;i++)recorded.Push(chunk);
             Pass(!recorded.Finished&&!recorded.Started,"60 seconds of silence neither submits nor times out in hold mode");
@@ -191,8 +191,10 @@ static partial class Verify
                 }
             }
             recorded.Push(chunk.AsSpan(0,n));
+            if(recorded.Monitoring&&recorded.Started)recorded.EndPlayback();
         }
         for(int i=0;i<(background?36:6);i++){Array.Clear(chunk);Push(chunk.Length);}
+        if(background&&!interrupt)recorded.EndPlayback(); // soft follow-up after speech ends
         while(!recorded.Finished&&format.Read(chunk,0,chunk.Length) is int n&&n>0)Push(n);
         for(int i=0;i<140&&!recorded.Finished;i++){Array.Clear(chunk);Push(chunk.Length);}
         if(!recorded.Finished||!recorded.Started||recorded.Problem!=null)throw new InvalidOperationException("no utterance");
@@ -267,19 +269,24 @@ static partial class Verify
         bool passed=true;
         foreach(var line in new[]{"今天我们一起去哪里升级","星径，我现在多少级了","我现在多少级了","星径","接下来去哪里升级比较快","你好","能听到我说话吗","记住我喜欢双人升级"}){
             var wave=await VoiceRack.WindowsAudio(rack.Builtin[0],line,timeout.Token);
-            foreach(bool next in new[]{false,true}){
-                using var recorded=SimulateMic(wave,next?.15f:1,next&&ear.Enhanced);
+            bool testInterrupt=line is "能听到我说话吗" or "星径，我现在多少级了";
+            foreach(var mode in testInterrupt?new[]{"first","follow","interrupt"}:new[]{"first","follow"}){
+                bool next=mode!="first";
+                using var recorded=SimulateMic(wave,mode=="follow" ? .15f : 1,next&&ear.Enhanced,interrupt:mode=="interrupt");
                 using var stream=recorded.Wave();
                 var done=new TaskCompletionSource<(string?,string?)>(TaskCreationOptions.RunContinuationsAsynchronously);
                 ear.Listen((text,msg)=>done.TrySetResult((text,msg)),next,stream);
                 var (text,status)=await done.Task.WaitAsync(timeout.Token);
-                File.AppendAllText("obj/input-test.log",$"{line} / followup={next} / peak={recorded.Highest}: {text} {status}\n");
+                File.AppendAllText("obj/input-test.log",$"{line} / {mode} / peak={recorded.Highest}: {text} {status}\n");
                 if(line is "星径，我现在多少级了" or "能听到我说话吗")
                     passed&=status==null&&text?.Replace(" ","").Contains(line.Contains("级")?"多少级":"听到我说话")==true;
+                if(next&&ear.Enhanced&&line=="能听到我说话吗")
+                    passed&=text?.TrimStart().StartsWith("能听到")==true;
             }
         }
         if(!passed)throw new InvalidOperationException("common Mandarin utterance lost");
         if(!FanOnly())throw new InvalidOperationException("steady noise started a turn");
+        if(ear.Enhanced)await CompanionPanel.VerifyThinkingPause(ear,rack.Builtin[0]);
     }
     public static async Task LiveDatabase()
     {
@@ -850,6 +857,7 @@ static partial class Verify
         panel.HintText(Ui.T("麦克风已关闭。"));
         Pass(main.General&&main.RoutePage.Visibility==Visibility.Collapsed&&panel.AllowDatabase.Visibility==Visibility.Collapsed&&panel.AllowState.Visibility==Visibility.Collapsed,"general mode hides game-specific tools "+suffix);
         main.Go("voice");Render(main.Board,1096,696,"voice"+suffix);
+        main.Go("overlay");Render(main.Board,1096,696,"resident"+suffix);
         panel.RecordExchange(Ui.Pick("我喜欢在水边建家","I prefer to build near water."),"OK",false);
         panel.RecordExchange(Ui.Pick("以后叫我阿远","Call me Ari."),"OK",false);
         var library=panel.Library!;
@@ -867,6 +875,7 @@ static partial class Verify
         Directory.CreateDirectory("obj");
         File.WriteAllText("obj/verify.log","");
         Icon();
+        await new MainWindow(true).VerifyBackground(Pass);
         CheckHistories();
         var window=new MainWindow(true);
         await LevelTests(window);

@@ -41,7 +41,7 @@ public partial class MainWindow
     }
     async Task TickWow(GameWindow? g)
     {
-        if(!following && !showGuide && !demo && Now-lastSearch>=5 && (g==null||g.Handle==0||!g.Visible)){lastSearch=Now;ScanGames();}
+        if(!following && !showGuide && !demo && Now-lastSearch>=5 && g?.Alive!=true){lastSearch=Now;ScanGames();}
         if(pendingFollow){FollowIfReady();g=game;}
         bool front=g?.Foreground==true;
         LiveState.Text=following?(front?(missing>0?Ui.T("等待数据条"):Ui.T("本地跟随中")):Ui.T("切回游戏后继续")):g?.Handle>0?Ui.T("游戏已就绪"):Ui.T("等待游戏窗口");
@@ -50,9 +50,9 @@ public partial class MainWindow
         if(!following||!front||demo){
             if(following)nav.Pause();
             if(!reading)DropCapture();
-            if(following && g!=null && !g.Visible && !reading && Now-lastSearch>=5){
+            if(following && g!=null && !g.Alive && !reading && Now-lastSearch>=5){
                 lastSearch=Now;
-                if(!GameWindow.All(module).Contains(g))StartClick(this,new RoutedEventArgs());
+                StartClick(this,new RoutedEventArgs());
             }
             return;
         }
@@ -70,7 +70,7 @@ public partial class MainWindow
             }
             return;
         }
-        if(missing>=2 || lastGood>0&&Now-lastGood>35){nav.Reset();pages.Reset();companion?.ResetGame();}
+        ResetStaleFeed();
         if(nav.Current?.Revision==scene.Revision && nav.Current.State?.Epoch==scene.State?.Epoch && lastGood>0) {
             if(Now-lastGood>=8) {
                 nav.Pause();
@@ -91,6 +91,12 @@ public partial class MainWindow
         if(nav.Deviation==null) {limit.ClearEvent();return;}
         if(Auto.IsChecked==true && op==null && companion?.Engaged!=true && model!=null && limit.Ready(Now,scene.Key+"|"+nav.Deviation))
             await RequestPlan(false,true);
+    }
+    void ResetStaleFeed()
+    {
+        if(missing<2 && (lastGood==0||Now-lastGood<=35))return;
+        // Discard stale game state on return, not the live voice conversation.
+        nav.Reset();pages.Reset();companion?.ResetGame(stopConversation:false);
     }
     async void RankClick(object sender,RoutedEventArgs e)=>await RequestPlan(false,false);
     async Task RequestPlan(bool vision,bool automatic)
@@ -126,7 +132,7 @@ public partial class MainWindow
                 limit.Take(Now,sig);Data.Save("quota.json",history);
             }
             string trigger=automatic?nav.Deviation!:vision?"玩家主动看图":"玩家主动优化";
-            requests++;UpdateUI();hidden=false;
+            requests++;UpdateUI();if(!automatic)hidden=false;
             hudNote=vision?Ui.T("正在理解游戏画面…"):Ui.T("正在根据状态判断下一步…");Say(hudNote);
             if(!showGuide)Bind(new(Ui.T("订阅规划"),"",Ui.T("正在比对任务进度"),Ui.T("稍等片刻"),"","","",""));
             showGuide=true;ShowHud();
@@ -149,7 +155,7 @@ public partial class MainWindow
         },75,automatic);
         if(op==null && guide.Head==Ui.T("正在比对任务进度")) Bind(nav.Current!=null?nav.Display():Initial);
     }
-    void VoiceClick(object sender,RoutedEventArgs e){SaveOptions();if(Voice.IsChecked==true)Speak(Ui.T("星径，升级向导已就绪。"));else rack.Stop();}
+    void VoiceClick(object sender,RoutedEventArgs e){SaveOptions();if(Voice.IsChecked==true)Speak(Ui.T("星径，升级向导已就绪。"),preview:true);else rack.Stop();}
     void InstallClick(object sender,RoutedEventArgs e){
         try{Integration.Install(this);}catch(Exception ex){Say(Error(ex),true);}
     }

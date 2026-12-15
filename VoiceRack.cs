@@ -21,7 +21,8 @@ record VoiceSettings(Timbre? Selected=null,string Piper="",List<Timbre>? Extras=
     bool ReadChat=true,bool Proactive=true,bool Shortcut=true,string InputName="",
     bool Continue=true,bool Improvise=true,bool PreferWindows=false,bool AllowState=true,bool AllowImage=true,bool CloudChatOnly=false,
     bool MeloDefaultApplied=false,bool AllowDatabase=true,
-    int InputGain=100,int PlaybackVolume=100,bool AutoLevel=true,int RoundLimit=6,bool Unlimited=false,bool AllowWeb=true,bool AutoStopListening=true)
+    int InputGain=100,int PlaybackVolume=100,bool AutoLevel=true,int RoundLimit=6,bool Unlimited=false,bool AllowWeb=true,bool AutoStopListening=true,
+    PauseMode Pace=PauseMode.Natural)
 {
     [System.Text.Json.Serialization.JsonIgnore]
     public int Turns=>!Continue?1:Unlimited?int.MaxValue:Math.Clamp(RoundLimit,1,999);
@@ -74,7 +75,7 @@ sealed class VoiceRack
     readonly Timbre[] offline=LocalTts.Packs.Where(pack=>pack.Installed).SelectMany(pack=>pack.Presets).ToArray();
     readonly bool testMode;
     internal delegate Task Renderer(Timbre voice,string engine,string text,Action<TimeSpan> started,CancellationToken ct);
-    readonly Renderer render;
+    readonly Renderer? render;
     internal VoiceRack(Renderer renderer):this(true){render=renderer;}
     public IEnumerable<Timbre> Choices=>offline.Concat(!testMode&&Doubao.Configured?Doubao.All:[])
         .Concat(Builtin).Concat(Settings.Extras??[]);
@@ -83,7 +84,6 @@ sealed class VoiceRack
     CancellationTokenSource? playing;
     public VoiceRack(bool test)
     {
-        render=Synthesize;
         testMode=test;
         try{
             foreach(var voice in WinSpeech.AllVoices.Where(v=>v.Language.StartsWith("zh",StringComparison.OrdinalIgnoreCase)).OrderByDescending(v=>v.Language=="zh-CN"))
@@ -204,14 +204,14 @@ sealed class VoiceRack
             try{File.Delete(wav);}catch{}
         }
     }
-    async Task Play(WaveStream source,Action<TimeSpan> started,CancellationToken ct)
+    async Task Play(WaveStream source,Action<TimeSpan> started,CancellationToken ct,PlaybackReference? reference)
     {
         ct.ThrowIfCancellationRequested();
         using var output=new WaveOutEvent{DesiredLatency=90};
         var finished=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         output.PlaybackStopped+=(_,e)=>{if(e.Exception==null)finished.TrySetResult();else finished.TrySetException(e.Exception);};
         var audio=new AppVolume(source.ToSampleProvider(),()=>Settings.PlaybackVolume);
-        output.Init(audio.ToWaveProvider16());
+        output.Init((reference?.Watch(audio)??audio).ToWaveProvider16());
         ct.ThrowIfCancellationRequested();
         output.Play();
         try{started(source.TotalTime);await finished.Task.WaitAsync(ct);}finally{output.Stop();}
@@ -229,16 +229,17 @@ sealed class VoiceRack
             _=>throw new Notice(Ui.T("请重新选择音色。"))
         };
     }
-    async Task Synthesize(Timbre v,string engine,string text,Action<TimeSpan> started,CancellationToken ct)
+    async Task Synthesize(Timbre v,string engine,string text,Action<TimeSpan> started,CancellationToken ct,PlaybackReference? reference)
     {
+        if(render!=null){await render(v,engine,text,started,ct);return;}
         var bytes=await Audio(v,engine,text,ct);
         using var buf=new MemoryStream(bytes,false);
         using var wave=new WaveFileReader(buf);
-        await Play(wave,started,ct);
+        await Play(wave,started,ct,reference);
     }
     // Single output bus for coaching, dialogue and cues. Never play two voices at once.
     public async Task<string?> Speak(string text,string? cue=null,bool localOnly=false,bool preview=false,bool route=false,
-        Action<TimeSpan>? onStarted=null,PersonaVoice? voice=null)
+        Action<TimeSpan>? onStarted=null,PersonaVoice? voice=null,PlaybackReference? reference=null)
     {
         Stop();
         if(Muted)return preview?Ui.T("星径已静音，请调高播放音量。"):null;
@@ -275,7 +276,7 @@ sealed class VoiceRack
         try{
             if(clip!=null){
                 try{
-                    await Output(async ()=>{using var stream=OpenClip(clip);await Play(stream,Started,ct);});
+                    await Output(async ()=>{using var stream=OpenClip(clip);await Play(stream,Started,ct,reference);});
                     return null;
                 }catch(Exception)when(!ct.IsCancellationRequested&&!start.Task.IsCompleted){
                     if(preview)return Ui.T("提示音试听失败，请检查文件和输出设备。");
@@ -284,13 +285,13 @@ sealed class VoiceRack
             }
             ct.ThrowIfCancellationRequested();
             if(selected==null)return Ui.T("请在 Windows 添加中文语音或选择其他音色。");
-            try{await Output(()=>render(selected,engine,text,Started,ct));}
+            try{await Output(()=>Synthesize(selected,engine,text,Started,ct,reference));}
             // A preview tests one exact speaker. Never make another voice sound like a successful test.
             catch(Exception ex)when(!preview&&!ct.IsCancellationRequested&&!start.Task.IsCompleted&&selected.Type!="Windows"){
                 var fallback=LocalTts.For(selected)!=null?Builtin.FirstOrDefault():Default;
                 if(fallback==null)throw;
                 error=(ex is Notice?ex.Message:selected.Type+Ui.T(" 未就绪。"))+Ui.T(" 本次使用 ")+fallback.Name+"。";
-                await Output(()=>render(fallback,"",text,Started,ct));
+                await Output(()=>Synthesize(fallback,"",text,Started,ct,reference));
             }
             return error;
         }catch(Exception ex){

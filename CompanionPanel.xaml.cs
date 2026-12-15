@@ -20,8 +20,10 @@ public partial class CompanionPanel:UserControl
     int generation;
     static long Seconds=>Environment.TickCount64/1000;
     internal bool VoiceActive=>ear.Listening||voiceTurn;
+    PlaybackReference? monitor;
+    internal bool Monitoring=>monitor!=null;
     internal bool Engaged=>ear.Listening||sending;
-    bool VoiceFocus=>host.IsActive||host.InGame;
+    bool CanContinueVoice=>host.IsActive||host.InGame||host.Resident;
     internal CompanionPanel(MainWindow parent,VoiceRack voices,
         Func<DigestJob,CancellationToken,Task<(string Text,int? Tokens)>>? digestService=null)
     {
@@ -135,6 +137,7 @@ public partial class CompanionPanel:UserControl
         ShowLevels();
         rack.SetLevels(ear.InputGain,(int)Volume.Value,ear.AutoLevel);
         if(ear.InputGain==0&&ear.Listening){Stop();HintText(Ui.T("麦克风已静音，请调高麦克风增益。"));}
+        if(rack.Muted&&Monitoring)Stop();
         // Apply on the next audio buffer, but save just once per adjustment.
         saveLevels.Stop();saveLevels.Start();
     }
@@ -207,6 +210,11 @@ public partial class CompanionPanel:UserControl
         Voices.ItemsSource=rack.Choices.ToArray();Voices.SelectedItem=rack.Active;
         UpdateVoiceLabel();
         ReadChat.IsChecked=rack.Settings.ReadChat;Proactive.IsChecked=rack.Settings.Proactive;Shortcut.IsChecked=rack.Settings.Shortcut;
+        InterruptChoice.ItemsSource=new[]{Ui.T("关闭打断"),Ui.T("仅语音对话"),Ui.T("全部朗读（不含试听）")};
+        InterruptChoice.SelectedIndex=host.InterruptMode;
+        ear.Pace=Enum.IsDefined(rack.Settings.Pace)?rack.Settings.Pace:PauseMode.Natural;
+        PauseChoice.ItemsSource=new[]{Ui.T("自然 · 按句尾等待 1.4–3.6 秒"),Ui.T("慢说 · 等待 4 秒"),Ui.T("快速 · 等待 1.1 秒")};
+        PauseChoice.SelectedIndex=(int)ear.Pace;
         SyncRounds();
         AllowWeb.IsChecked=rack.Settings.AllowWeb;
         AllowState.IsChecked=rack.Settings.AllowState;AllowImage.IsChecked=rack.Settings.AllowImage;
@@ -378,12 +386,27 @@ public partial class CompanionPanel:UserControl
     internal void Stop()
     {
         VoiceStatus();
-        generation++;ear.Stop();rack.Stop();
+        generation++;monitor=null;ear.Stop();rack.Stop();
         if(sending)host.CancelChat();
         sending=improvising=voiceTurn=false;UpdateControls();HintText(Ui.T("麦克风已关闭。"));host.Caption("");
     }
-    internal void ResetGame(){camp.Reset();if(Engaged)Stop();}
+    internal void ResetGame(bool stopConversation=true){camp.Reset();if(stopConversation&&Engaged)Stop();}
     void StopClick(object sender,RoutedEventArgs e){CancelDigest();Stop();}
+    void PauseChanged(object sender,SelectionChangedEventArgs e)
+    {
+        if(setting||PauseChoice.SelectedIndex<0||Engaged)return;
+        Guard(()=>{
+            var pace=(PauseMode)PauseChoice.SelectedIndex;
+            rack.Change(rack.Settings with{Pace=pace});
+            ear.Pace=pace;
+        });
+    }
+    void InterruptChanged(object sender,SelectionChangedEventArgs e)
+    {
+        if(setting||InterruptChoice.SelectedIndex<0)return;
+        if(Engaged)Stop();
+        host.SetInterruptMode(InterruptChoice.SelectedIndex);
+    }
     void ContinueChanged(object sender,RoutedEventArgs e)=>Guard(()=>
     {
         Stop();
@@ -394,15 +417,15 @@ public partial class CompanionPanel:UserControl
     });
     void UpdateControls()
     {
-        Mic.Content=ear.Capturing?Ui.T("说完了"):ear.Listening?Ui.T("取消听写"):sending?Ui.T("停止回复"):Ui.T("说一句");
-        Send.IsEnabled=Inputs.IsEnabled=Probe.IsEnabled=RefreshInput.IsEnabled=Recognizer.IsEnabled=!Engaged;
+        Mic.Content=Monitoring?Ui.T("停止回复"):ear.Capturing?Ui.T("说完了"):ear.Listening?Ui.T("取消听写"):sending?Ui.T("停止回复"):Ui.T("说一句");
+        Send.IsEnabled=Inputs.IsEnabled=Probe.IsEnabled=RefreshInput.IsEnabled=Recognizer.IsEnabled=PauseChoice.IsEnabled=!Engaged;
         if(!ear.Capturing){Meter.Width=0;MeterText.Text=ear.Peak>0?Ui.T("上次峰值 ")+ear.Peak:Ui.T("未开麦");}
     }
     internal void Poll()
     {
-        if((improvising&&!host.InGame)||(voiceTurn&&!VoiceFocus)){Stop();return;}
-        if(ear.Listening&&(!VoiceFocus||ear.Expired())){Stop();Report(Ui.T("听写超时或窗口已切换，已关麦。"));}
-        if(ear.Capturing&&host.InGame)host.InputLevel(ear.Peak);
+        if((improvising&&!host.InGame&&!host.Resident)||(VoiceActive&&!CanContinueVoice)){Stop();return;}
+        if(ear.Expired()){Stop();Report(Ui.T("听写超时，已关麦。"));return;}
+        if(ear.Capturing&&!Monitoring&&(host.InGame||host.Resident))host.InputLevel(ear.Peak);
     }
     internal void Hotkey()
     {
@@ -411,21 +434,47 @@ public partial class CompanionPanel:UserControl
     }
     void TalkClick(object sender,RoutedEventArgs e)
     {
-        if(ear.Capturing)ear.Finish();else if(Engaged)Stop();else StartListening(rack.Settings.Turns);
+        if(ear.Capturing&&!Monitoring)ear.Finish();else if(Engaged)Stop();else StartListening(rack.Settings.Turns);
     }
     void StartListening(int turns,bool followUp=false)
     {
-        if(!VoiceFocus||shutdown)return;
+        if(shutdown||!CanContinueVoice)return;
         if(ear.InputGain==0){Report(Ui.T("麦克风已静音，请调高麦克风增益。"));return;}
         if(host.RequestBusy&&turns>=0){Report(Ui.T("模型正在处理另一项请求。"));return;}
         if(Inputs.SelectedIndex<0){Report(Ui.T("所选麦克风已断开，请在陪伴面板中重选。"));return;}
         Stop();
+        try{OpenInput(turns,followUp);}
+        catch(Notice ex){Report(ex.Message);Line(Ui.T("提示"),ex.Message);}
+    }
+    Action<bool> OpenInput(int turns,bool followUp,PlaybackReference? playback=null)
+    {
         var id=generation;
         bool keepWaiting=rack.Settings.KeepWaiting(turns);
-        try{
-            ear.Listen((text,error)=>{
+        bool watching=playback!=null;
+        // Pass ownership of the same live recording to the next turn. Never stop/reopen
+        // the input device here: VAD has already buffered the first syllables.
+        void TakeOver(bool interrupted)
+        {
+            if(!watching||monitor!=playback||id!=generation||!ear.Capturing)return;
+            if(shutdown||!CanContinueVoice){Stop();return;}
+            watching=false;monitor=null;id=++generation;
+            sending=voiceTurn=improvising=false;
+            ear.EndPlayback();
+            if(interrupted)rack.Stop();
+            camp.Quiet(Seconds);UpdateControls();
+            Report(interrupted?Ui.T("已打断朗读，正在听你说…"):
+                keepWaiting?Ui.T("持续监听中 · 静音时等待，按停止关麦。"):Ui.T("正在听  ·  停顿后发送，按停止取消。"));
+        }
+        ear.Listen((text,error)=>{
                 if(id!=generation)return;
-                if(!VoiceFocus){Stop();return;}
+                if(watching){
+                    // Loss of the capture device ends this generation. Never
+                    // reopen a different default mic at playback completion.
+                    Stop();
+                    if(error!=null)Report(error);
+                    return;
+                }
+                if(!CanContinueVoice){Stop();return;}
                 UpdateControls();
                 if(turns<0){
                     string msg=(text==null?error:Ui.T("听到：")+text+(error==null?"":Ui.T("（识别把握较低）")))??Ui.T("没有收到文字。");
@@ -444,12 +493,17 @@ public partial class CompanionPanel:UserControl
                     Report(error);return;
                 }
                 _=Submit(text!,turns);
-            },followUp,device:rack.Settings.InputName,keepWaiting:keepWaiting);
+            },followUp,device:rack.Settings.InputName,keepWaiting:keepWaiting,playback:playback,interrupt:()=>TakeOver(true));
+        monitor=playback;
+        UpdateControls();
+        if(watching)HintText(Ui.T("朗读中 · 麦克风已开，可直接说话打断。"));
+        else{
             if(turns>0)rack.PrepareReply(Library?.Voice);
-            UpdateControls();MeterText.Text=Ui.T("等你说话");
+            MeterText.Text=Ui.T("等你说话");
             Report(turns<0?Ui.T("本地测麦中，请说「能听到我说话吗」，测试不会发送。"):
                 keepWaiting?Ui.T("持续监听中 · 静音时等待，按停止关麦。"):Ui.T("正在听  ·  停顿后发送，按停止取消。"));
-        }catch(Notice ex){Report(ex.Message);Line(Ui.T("提示"),ex.Message);}
+        }
+        return TakeOver;
     }
     void InputKey(object sender,KeyEventArgs e)
     {
@@ -462,22 +516,49 @@ public partial class CompanionPanel:UserControl
         if(host.RequestBusy){HintText(Ui.T("请等待当前请求结束。"));return;}
         Draft.Text="";await Submit(text,0);
     }
-    internal async Task<string?> PresentReply(string answer,bool speak,string? cue=null,bool privateCommand=false)
+    internal Task<string?> SpeakRoute(string text)=>SpeakWithInput(text,null,null,false,0);
+    internal async Task<string?> PresentReply(string answer,bool speak,string? cue=null,bool privateCommand=false,int turns=0)
     {
-        int id=generation;
         string caption=Speaker+"  ·  "+answer;
         Line(Speaker,answer);
         if(!speak||rack.Muted){host.Caption(caption);return null;}
         host.Caption(Ui.T("正在准备语音…"));
+        return await SpeakWithInput(answer,caption,cue,privateCommand,turns);
+    }
+    async Task<string?> SpeakWithInput(string answer,string? caption,string? cue,bool privateCommand,int turns)
+    {
+        int id=generation;
         bool started=false;
-        var error=await rack.Speak(answer,cue,localOnly:privateCommand,voice:Library?.Voice,onStarted:duration=>{
-            if(id!=generation||shutdown)return;
-            started=true;
-            host.Caption(caption,duration);
-        });
-        if(id!=generation||shutdown)return null;
-        if(!started&&error!=null)host.Caption(caption);
-        return error;
+        string? inputError=null;
+        int next=turns==0?rack.Settings.Turns:VoiceSettings.Remaining(turns);
+        bool CanArm()=>next>0&&!rack.Muted&&!shutdown&&id==generation&&!ear.Listening&&ear.InputGain>0&&Inputs.SelectedIndex>=0&&
+            (!host.Verification||ear.TestInput!=null)&&host.AllowInterrupt(turns>0);
+        PlaybackReference? reference=CanArm()?new():null;
+        Action<bool>? takeOver=null;
+        try{
+            var error=await rack.Speak(answer,cue,localOnly:privateCommand,route:caption==null,
+                voice:caption==null?null:Library?.Voice,reference:reference,onStarted:duration=>{
+                    if(id!=generation||shutdown)return;
+                    started=true;
+                    if(reference!=null&&CanArm()){
+                        try{takeOver=OpenInput(next,true,reference);}
+                        catch(Notice ex){inputError=ex.Message;HintText(inputError);}
+                    }
+                    if(caption!=null)host.Caption(caption,duration);
+                });
+            if(id!=generation||shutdown)return null;
+            if(!started&&error!=null&&caption!=null)host.Caption(caption);
+            if(takeOver!=null&&monitor==reference&&error==null){
+                // Give speech begun at the end of the reply time to cross the VAD threshold.
+                await Task.Delay(turns==0?500:240);
+                if(id==generation&&turns>1&&ContinueTalk.IsChecked==true)takeOver(false);
+            }
+            return error??inputError;
+        }finally{
+            if(reference!=null&&monitor==reference){
+                monitor=null;ear.Stop();UpdateControls();HintText(Ui.T("麦克风已关闭。"));
+            }
+        }
     }
     async Task Submit(string raw,int turns)
     {
@@ -498,7 +579,7 @@ public partial class CompanionPanel:UserControl
                 HintText(Ui.T("本机记忆指令  ·  未使用订阅"));
             }else{
                 Report(Ui.T("星径正在想  ·  ")+Dialogue.Short(text,46));
-                if(VoiceFocus)rack.PrepareReply(Library?.Voice);
+                if(CanContinueVoice)rack.PrepareReply(Library?.Voice);
                 var response=await host.Chat(text,book?.Context(text,host.General)??"");
                 if(id!=generation)return;
                 answer=Dialogue.Short(Dialogue.Clean(response.Text),1600);
@@ -506,17 +587,17 @@ public partial class CompanionPanel:UserControl
                 HintText(Ui.T("已回复  ·  ")+(response.Tokens==null?host.Connection.Active:$"{response.Tokens} tokens"));
                 RecordExchange(text,answer,voiceTurn);
             }
-            var error=await PresentReply(answer,rack.Settings.ReadChat&&VoiceFocus,privateCommand:privateCommand);
+            var error=await PresentReply(answer,rack.Settings.ReadChat&&CanContinueVoice,privateCommand:privateCommand,turns:turns);
             if(id!=generation)return;
             if(error!=null){VoiceStatus(error,true);HintText(error);return;}
-            resume=turns>1&&VoiceFocus&&ear.InputGain>0&&ContinueTalk.IsChecked==true;
+            resume=turns>1&&CanContinueVoice&&ear.InputGain>0&&ContinueTalk.IsChecked==true;
             if(resume)await Task.Delay(500);
         }catch(Exception ex){
             if(id==generation){string msg=ex is Notice?ex.Message:Ui.T("处理失败，请重试。");Report(msg);Line(Ui.T("提示"),msg);}
         }finally{
             if(id==generation){
                 sending=voiceTurn=false;UpdateControls();camp.Quiet(Seconds);
-                if(resume&&VoiceFocus)StartListening(VoiceSettings.Remaining(turns),true);
+                if(resume&&CanContinueVoice)StartListening(VoiceSettings.Remaining(turns),true);
             }
         }
     }
@@ -548,7 +629,7 @@ public partial class CompanionPanel:UserControl
                 HintText(Ui.T("AI 即兴搭话")+(reply.Tokens==null?"":$" · {reply.Tokens} tokens"));
             }catch(Exception){if(id==generation){pausedImprov=true;AutoTalk.IsChecked=false;HintText(Ui.T("即兴搭话已暂停，继续使用本地对白。"));}}
             finally{if(id==generation){sending=improvising=false;UpdateControls();}}
-            if(id!=generation||!host.CanImprovise||host.FreshScene?.Key!=scene.Key)return;
+            if(id!=generation||!host.CanFinishImprov||host.FreshScene?.Key!=scene.Key)return;
         }
         TrimChat();dialogue.LastEvent=r.Text;
         var error=await PresentReply(r.Text,rack.Settings.ReadChat,r.Kind);

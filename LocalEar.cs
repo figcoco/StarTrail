@@ -11,6 +11,9 @@ sealed class LocalEar
     SpeechRecognitionEngine? engine;
     readonly MandarinAsr? neural;
     CancellationTokenSource? decoding;
+    CancellationTokenSource? drafting;
+    string? draft;
+    public PauseMode Pace {get;set;}
     public bool Installed=>neural!=null;
     public bool Enhanced {get;set;}
     public int InputGain {get;set;}=100;
@@ -23,7 +26,8 @@ sealed class LocalEar
         Enhanced=Installed;
     }
     long deadline;
-    WaveInEvent? input;
+    IWaveIn? input;
+    internal Func<IWaveIn>? TestInput;
     MicBuffer? liveBuffer;
     MemoryStream? voice;
     Action? finish;
@@ -43,8 +47,9 @@ sealed class LocalEar
         try{
             e.InitialSilenceTimeout=TimeSpan.FromSeconds(7);
             e.BabbleTimeout=TimeSpan.FromSeconds(6);
-            e.EndSilenceTimeout=TimeSpan.FromMilliseconds(730);
-            e.EndSilenceTimeoutAmbiguous=TimeSpan.FromMilliseconds(1100);
+            // The capture layer has already joined clauses and trimmed long pauses.
+            e.EndSilenceTimeout=TimeSpan.FromMilliseconds(1350);
+            e.EndSilenceTimeoutAmbiguous=TimeSpan.FromMilliseconds(1750);
             e.LoadGrammar(new DictationGrammar());
             var words=new[]{
                 "你好","你好星径","能听到我说话吗","能听见我说话吗","可以听见我吗","听得到吗","能听到吗",
@@ -68,19 +73,30 @@ sealed class LocalEar
         // Restrict homophone correction to explicit leveling questions, not ordinary small talk.
         return Regex.Replace(text,@"(去哪[儿里]|在哪[儿里]|怎么|如何|快速|组队|打怪|做任务|双人|单人)\s*(?:生机|升机|声机|上级)(?=[呢啊呀好快吗？。，！?!, ]|$)","$1升级");
     }
-    public void Listen(Action<string?,string?> complete,bool followUp=false,Stream? synthetic=null,string device="",bool keepWaiting=false)
+    public void Listen(Action<string?,string?> complete,bool followUp=false,Stream? synthetic=null,string device="",bool keepWaiting=false,
+        PlaybackReference? playback=null,Action? interrupt=null)
     {
         Stop();Peak=0;EmptyUtterance=false;
         if(synthetic!=null){Recognize(synthetic,followUp,complete);return;}
         if(InputGain<=0)throw new Notice(Ui.T("麦克风已静音，请调高麦克风增益。"));
         try{
-            var mic=input=new WaveInEvent{DeviceNumber=MicDevice.Resolve(device),WaveFormat=new WaveFormat(16000,16,1),
+            var samples=liveBuffer=new MicBuffer(keepWaiting,playback,Pace);
+            if(playback!=null&&!samples.SpeechGate)throw new Notice(Ui.T("本机人声检测不可用，本次朗读不支持打断。"));
+            var mic=input=TestInput?.Invoke()??new WaveInEvent{DeviceNumber=MicDevice.Resolve(device),WaveFormat=new WaveFormat(16000,16,1),
                 BufferMilliseconds=50,NumberOfBuffers=4};
-            var samples=liveBuffer=new MicBuffer(keepWaiting);
             finish=()=>{
                 if(input!=mic)return;
+                string? ready=samples.Paused?draft:null;
+                if(samples.Paused&&drafting!=null&&samples.Problem==null){
+                    // Finish was clicked (or the timer expired) during inference.
+                    // Promote that job rather than decoding the same audio twice.
+                    decoding=drafting;drafting=null;
+                    ReleaseMic();deadline=Environment.TickCount64+20000;
+                    Decoding?.Invoke();return;
+                }
                 ReleaseMic();
                 if(samples.Problem is {} problem){complete(null,problem);return;}
+                if(ready!=null){CompleteChinese(ready,complete);return;}
                 try{
                     voice=samples.Wave(AutoLevel);
                     Decoding?.Invoke();
@@ -91,12 +107,24 @@ sealed class LocalEar
                 var pcm=e.Buffer.AsSpan(0,e.BytesRecorded).ToArray();
                 dispatcher.BeginInvoke(()=>{
                     if(input!=mic)return;
+                    bool paused=samples.Paused;
                     samples.Push(pcm,InputGain);
-                    // Only healthy, idle callbacks renew the watchdog. A stalled device still times out.
-                    if(keepWaiting&&pcm.Length>0&&!samples.Started)deadline=Environment.TickCount64+16000;
+                    // The buffer caps speech. Time spent thinking need not count
+                    // against that cap, but a stalled device must still time out.
+                    if(pcm.Length>0&&(keepWaiting||samples.Monitoring||samples.Started))deadline=Environment.TickCount64+16000;
                     Peak=samples.Highest;
                     LevelChanged?.Invoke(samples.Level);
-                    if(samples.Finished)finish?.Invoke();
+                    if(samples.Monitoring&&samples.Started){
+                        samples.EndPlayback();
+                        interrupt?.Invoke();
+                    }
+                    if(input!=mic)return;
+                    if(paused&&!samples.Paused)DiscardDraft();
+                    if(!paused&&samples.Paused&&!samples.Finished&&Pace==PauseMode.Natural&&Enhanced&&neural!=null){
+                        using var snapshot=samples.Wave(AutoLevel);
+                        _=RecognizeChinese(snapshot,complete,samples);
+                    }
+                    if(input==mic&&samples.Finished)finish?.Invoke();
                 });
             };
             mic.RecordingStopped+=(_,e)=>dispatcher.BeginInvoke(()=>{
@@ -116,26 +144,51 @@ sealed class LocalEar
             });
         }
     }
-    public void Finish()=>finish?.Invoke();
-    async Task RecognizeChinese(Stream audio,Action<string?,string?> complete)
+    public void EndPlayback()
     {
-        using var request=decoding=new CancellationTokenSource();
-        deadline=Environment.TickCount64+20000;
+        if(liveBuffer?.Monitoring!=true)return;
+        liveBuffer.EndPlayback();
+        deadline=Environment.TickCount64+16000;
+    }
+    public void Finish()=>finish?.Invoke();
+    void DiscardDraft()
+    {
+        draft=null;
+        var pending=drafting;drafting=null;pending?.Cancel();
+    }
+    void CompleteChinese(string text,Action<string?,string?> complete)
+    {
+        EmptyUtterance=!Regex.IsMatch(text,@"[\p{L}\p{N}]");
+        if(EmptyUtterance)complete(null,Ui.T("听到了声音，但没有识别出清楚的语句，请再说一次。"));
+        else complete(text,null);
+    }
+    async Task RecognizeChinese(Stream audio,Action<string?,string?> complete,MicBuffer? tentative=null)
+    {
+        using var request=new CancellationTokenSource();
+        if(tentative!=null)drafting=request;
+        else{decoding=request;deadline=Environment.TickCount64+20000;}
         string? text=null,warning=null;
-        bool empty=false;
         try{
             var samples=MandarinAsr.Samples(audio);
             text=Normalize(await neural!.DecodeAsync(samples,request.Token));
-            if(!Regex.IsMatch(text,@"[\p{L}\p{N}]")){warning=Ui.T("听到了声音，但没有识别出清楚的语句，请再说一次。");text=null;empty=true;}
         }catch(OperationCanceledException){return;}
         catch(Exception ex){
             warning=ex is Notice?ex.Message:Ui.T("中文引擎加载失败，请确认已完整解压，或选用 Windows 听写。");
         }
+        // No chat request or mic release for a provisional result. A new
+        // clause cancels the old job even if it completes out of order.
+        if(drafting==request){
+            drafting=null;
+            if(tentative==liveBuffer&&tentative?.Paused==true){
+                draft=text;tentative.SetDraft(text);
+            }
+            return;
+        }
         if(decoding!=request||request.IsCancellationRequested)return;
         decoding=null;
         voice?.Dispose();voice=null;
-        EmptyUtterance=empty;
-        complete(text,warning);
+        if(warning!=null)complete(null,warning);
+        else CompleteChinese(text!,complete);
     }
     void Recognize(Stream audio,bool followUp,Action<string?,string?> complete)
     {
@@ -169,6 +222,7 @@ sealed class LocalEar
     public bool Expired()=>Listening&&Environment.TickCount64>=deadline;
     void ReleaseMic()
     {
+        DiscardDraft();
         liveBuffer?.Dispose();liveBuffer=null;
         var m=input;input=null;finish=null;
         if(m==null)return;

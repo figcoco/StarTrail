@@ -10,7 +10,8 @@ using System.Security.Cryptography;
 namespace StarTrail;
 
 record Options(double Zoom=1,double X=.72,double Y=.28,bool Mask=true,string Goal="",string Model="",
-    bool AutoPlan=true,bool FollowOnStart=true,bool PassThrough=true,bool ReadRoute=false,string Module="wow",bool CheckOnStart=true);
+    bool AutoPlan=true,bool FollowOnStart=true,bool PassThrough=true,bool ReadRoute=false,string Module="wow",bool CheckOnStart=true,
+    bool StayResident=true,int InterruptMode=1);
 
 public partial class MainWindow:Window
 {
@@ -34,9 +35,21 @@ public partial class MainWindow:Window
     bool hotV,chatRequest,pendingFollow,toolCapture;
     long captionUntil;
     internal bool InGame=>game?.Foreground==true;
+    // Retain presentation and an existing conversation, not permission to capture or start the mic.
+    internal bool Resident=>!closing&&!hidden&&StayResident.IsChecked==true&&game?.Alive==true;
+    internal bool Verification=>verification;
+    internal int InterruptMode=>opts.InterruptMode is >=0 and <=2?opts.InterruptMode:0;
+    internal void SetInterruptMode(int value)
+    {
+        if(value is <0 or >2)return;
+        opts=opts with{InterruptMode=value};SaveOptions();
+    }
+    internal bool AllowInterrupt(bool voice)=>!closing&&!hidden&&!demo&&
+        (InterruptMode==2||voice&&InterruptMode==1)&&(IsActive||InGame||voice&&Resident);
     internal bool CanSee=>model?.Vision==true;
     internal bool RequestBusy=>op!=null;
-    internal bool CanImprovise=>InGame&&following&&!demo&&!hidden&&missing==0&&Now-lastGood<=15&&
+    internal bool CanImprovise=>InGame&&CanFinishImprov;
+    internal bool CanFinishImprov=>(InGame||Resident)&&following&&!demo&&!hidden&&missing==0&&Now-lastGood<=15&&
         Connected&&model!=null&&nav.Current is {Ready:true}&&nav.Current.State?.Flag is not ("B" or "D")
         && !(Auto.IsChecked==true&&nav.Deviation!=null);
     internal Scene? FreshScene=>following&&!demo&&missing==0&&lastGood>0&&Now-lastGood<=15&&nav.Current is {Ready:true}?nav.Current:null;
@@ -46,6 +59,7 @@ public partial class MainWindow:Window
     readonly AutoLimit limit;
     Options opts;
     GameWindow? game=>Games.SelectedItem as GameWindow;
+    GameWindow.Rect? lastGameBounds;
     Model? model=>Models.SelectedItem as Model;
     CancellationTokenSource? op;
     Capture? capture;
@@ -80,6 +94,7 @@ public partial class MainWindow:Window
         }
         Mask.IsChecked=opts.Mask;
         Locked.IsChecked=opts.PassThrough;
+        StayResident.IsChecked=opts.StayResident;
         Voice.IsChecked=opts.ReadRoute;
         Auto.IsChecked=opts.AutoPlan;
         AutoFollow.IsChecked=opts.FollowOnStart;
@@ -132,10 +147,12 @@ public partial class MainWindow:Window
     {
         if(verification)return true;
         opts=opts with {Module=module.Id,CheckOnStart=AutoUpdate.IsChecked==true,Zoom=Zoom.Value,Mask=Mask.IsChecked==true,Goal=Goal.Text==Ui.T("优先顺路交任务，少跑图，单人避开精英。")?"":Goal.Text,Model=ai?.External==null?model?.Id??opts.Model:opts.Model,
-            PassThrough=Locked.IsChecked==true,ReadRoute=Voice.IsChecked==true,FollowOnStart=AutoFollow.IsChecked==true};
+            PassThrough=Locked.IsChecked==true,ReadRoute=Voice.IsChecked==true,FollowOnStart=AutoFollow.IsChecked==true,
+            StayResident=StayResident.IsChecked==true};
         try{Data.Save("options.json",opts);return true;}catch{if(!closing)Say(Ui.T("设置保存失败，请检查本机数据目录。"),true);return false;}
     }
     void MaskClick(object sender,RoutedEventArgs e)=>SaveOptions();
+    void ResidentClick(object sender,RoutedEventArgs e){SaveOptions();ShowHud();}
     async void OnLoaded(object sender,RoutedEventArgs e)
     {
         int dark=1;DwmSetWindowAttribute(Hwnd,20,ref dark,sizeof(int));
@@ -180,6 +197,7 @@ public partial class MainWindow:Window
     }
     void Reset()
     {
+        lastGameBounds=null;
         DropCapture();pages.Reset();nav.Reset();companion?.ResetGame();rack.Stop();Caption("");
         showGuide=demo=manualView=false;missing=0;lastGood=0;hidden=false;lastPoll=0;
         limit.ClearEvent();hudNote="";Demo.Content=Ui.T("演示悬浮窗");Bind(Initial);
@@ -304,7 +322,7 @@ public partial class MainWindow:Window
     }
     internal void InputLevel(int peak)
     {
-        if(!hidden&&captionUntil>0)hud.Speech.Text=Ui.Pick($"正在听  ·  输入峰值 {peak} / 100  ·  再按 V 组合键取消",$"Listening  ·  Peak {peak} / 100  ·  Repeat the shortcut to cancel");
+        if(!hidden&&captionUntil>0)hud.Speech.Text=Ui.Pick($"正在听  ·  峰值 {peak} / 100  ·  Ctrl + Alt + H 隐藏并关麦",$"Listening  ·  Peak {peak} / 100  ·  Ctrl + Alt + H to hide and stop");
     }
     bool CanObserve(GameWindow? target)=>!closing&&!demo&&target!=null&&target==game&&target.Visible&&
         (target.Foreground||IsActive);
@@ -488,19 +506,28 @@ public partial class MainWindow:Window
         if(captionUntil>0&&Now>=captionUntil&&companion?.Engaged!=true){
             captionUntil=0;hud.TalkBox.Visibility=Visibility.Collapsed;force=true;
         }
-        bool visible=!hidden && (demo || (showGuide||captionUntil>0) && (game?.Foreground==true || IsActive && !hud.Locked));
+        bool front=InGame;
+        bool visible=!hidden && (demo || (showGuide||captionUntil>0) && (front || Resident || IsActive && !hud.Locked));
         if(!visible){
             if(hud.IsVisible)hud.Hide();wasVisible=false;return;
         }
         if(!hud.IsVisible) {hud.Show();hud.Lock(Locked.IsChecked==true);}
-        hud.Bar.Text=hudNote!=""?hudNote:hud.Locked?Ui.T("Ctrl + Alt + G   看图     /     Ctrl + Alt + H   隐藏"):Ui.T("可拖动  ·  回面板开启鼠标穿透");
+        hud.Bar.Text=companion?.Monitoring==true?Ui.T("麦克风已开 · 说话打断 · Ctrl + Alt + H 关麦"):
+            !front&&!demo&&following?Ui.T("游戏读取已暂停  ·  Ctrl + Alt + H 隐藏"):
+            hudNote!=""?hudNote:hud.Locked?Ui.T("Ctrl + Alt + G   看图     /     Ctrl + Alt + H   隐藏"):Ui.T("可拖动  ·  回面板开启鼠标穿透");
         hud.Bar.Visibility=Visibility.Visible;
         if(!wasVisible || force) {hud.UpdateLayout();Place();}
         wasVisible=true;
     }
     GameWindow.Rect Bounds()
     {
-        if(!demo && game?.Visible==true && GameWindow.GetWindowRect(game.Handle,out var rect))return rect;
+        if(!demo&&game is {} target){
+            if(target.Visible&&GameWindow.GetWindowRect(target.Handle,out var rect)){
+                lastGameBounds=rect;return rect;
+            }
+            // A minimized window reports off-screen coordinates. Keep the previous monitor.
+            if(target.Alive&&lastGameBounds is {} previous)return previous;
+        }
         var work=SystemParameters.WorkArea;
         var dpi=VisualTreeHelper.GetDpi(this);
         return new(){Left=(int)(work.Left*dpi.DpiScaleX),Right=(int)(work.Right*dpi.DpiScaleX),
@@ -524,10 +551,10 @@ public partial class MainWindow:Window
     void LockClick(object sender,RoutedEventArgs e){SaveOptions();hud.Lock(Locked.IsChecked==true);ShowHud();Say(hud.Locked?Ui.T("已开启鼠标穿透。"):Ui.T("拖动悬浮窗调整位置，完成后重新开启鼠标穿透。"));}
     void ZoomChanged(object sender,RoutedPropertyChangedEventArgs<double> e){hud.Zoom(e.NewValue);if(IsLoaded) ShowHud(true);}
     void CenterClick(object sender,RoutedEventArgs e){opts=opts with { X=.72,Y=.28 };hidden=false;ShowHud(true);}
-    async void Speak(string s)
+    async void Speak(string s,bool preview=false)
     {
         if(rack.Busy||companion?.Engaged==true)return;
-        string? error=await rack.Speak(s,route:true);
+        string? error=preview||companion==null?await rack.Speak(s,route:true):await companion.SpeakRoute(s);
         if(error!=null)Say(error,true);
     }
 }

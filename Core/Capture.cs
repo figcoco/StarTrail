@@ -20,7 +20,9 @@ record GameWindow(nint Handle,int Pid,string Name)
     [DllImport("user32")] internal static extern nint GetForegroundWindow();
     [DllImport("user32")] internal static extern bool GetWindowRect(nint h,out Rect rect);
     [StructLayout(LayoutKind.Sequential)] internal struct Rect { public int Left,Top,Right,Bottom; }
-    public bool Visible => IsWindowVisible(Handle) && !IsIconic(Handle) && GetWindowThreadProcessId(Handle,out uint id)>0 && id==Pid;
+    // A minimized game still owns its window. Only a visible window is eligible for capture.
+    public bool Alive => Handle!=0 && GetWindowThreadProcessId(Handle,out uint id)>0 && id==Pid;
+    public bool Visible => Alive && IsWindowVisible(Handle) && !IsIconic(Handle);
     public bool Foreground => GetForegroundWindow()==Handle && Visible;
     public static List<GameWindow> All(IGameModule module)
     {

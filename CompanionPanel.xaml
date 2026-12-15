@@ -44,7 +44,17 @@
         </StackPanel>
        </DockPanel>
        <CheckBox x:Name="AutoStopListening" Margin="0,10,0,0" Content="{loc:Tr '静音 7 秒后自动停止监听'}" Click="ContinueChanged"/>
-       <TextBlock Style="{StaticResource Small}" Margin="0,8,0,0" TextWrapping="Wrap" Text="{loc:Tr '关闭后，静音时会在本机等你开口。搭配「不限轮数」可一直聊。按停止或切到其他应用会关麦。'}"/>
+       <TextBlock Style="{StaticResource Small}" Margin="0,8,0,0" TextWrapping="Wrap" Text="{loc:Tr '关闭后，静音时会在本机等你开口。搭配「不限轮数」可一直聊。切出游戏时是否继续听写，在「画面与悬浮窗」设置。'}"/>
+       <DockPanel Margin="0,12,0,0">
+        <TextBlock Text="{loc:Tr '断句节奏'}" Style="{StaticResource Small}" Margin="0,0,14,0" VerticalAlignment="Center"/>
+        <ComboBox x:Name="PauseChoice" SelectionChanged="PauseChanged" AutomationProperties.Name="{loc:Tr '断句节奏'}"
+                  ToolTip="{loc:Tr '说到一半可以停下来想一想，继续说会合并成一句。点「说完了」可立即结束。Windows 听写的自然模式等待约 2.4 秒。'}"/>
+       </DockPanel>
+       <DockPanel Margin="0,12,0,0">
+        <TextBlock Text="{loc:Tr '说话打断'}" Style="{StaticResource Small}" Margin="0,0,14,0" VerticalAlignment="Center"/>
+        <ComboBox x:Name="InterruptChoice" SelectionChanged="InterruptChanged" AutomationProperties.Name="{loc:Tr '说话打断'}"/>
+       </DockPanel>
+       <TextBlock Style="{StaticResource Small}" Margin="0,7,0,0" TextWrapping="Wrap" Text="{loc:Tr '语音对话还有剩余轮次时，可说话打断。选「全部」后，游戏或星径在前台时，文字回复、主动搭话和路线朗读也会开麦。建议戴耳机。'}"/>
       </StackPanel>
      </Border>
      <Border Style="{StaticResource Panel}" Padding="20,16" Margin="0,12">

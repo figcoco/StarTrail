@@ -16,7 +16,13 @@ static partial class Verify
             box.RaiseEvent(new RoutedEventArgs(CheckBox.ClickEvent));
         }
         Pass(old.Turns==6&&!old.Unlimited&&options.Module=="wow"&&options.CheckOnStart,"1.x migration keeps six turns and WoW");
+        Pass(options.StayResident&&!JsonSerializer.Deserialize<Options>(JsonSerializer.Serialize(options with{StayResident=false}))!.StayResident,
+            "existing users default to resident HUD and can persist foreground-only mode");
         panel.ShowPage("voice");
+        Pass(old.Pace==PauseMode.Natural&&panel.PauseChoice.SelectedIndex==0,"existing voice settings default to natural pause timing");
+        panel.PauseChoice.SelectedIndex=1;
+        Pass(JsonSerializer.Deserialize<VoiceSettings>(JsonSerializer.Serialize(rack.Settings))!.Pace==PauseMode.Patient,"patient pause setting survives reload");
+        panel.PauseChoice.SelectedIndex=0;
         Pass(panel.Rounds.MaxLength>=4,"turn limit accepts an out-of-range value before validation");
         panel.Rounds.Text="12";panel.CommitRounds();
         Pass(rack.Settings.Turns==12&&VoiceSettings.Remaining(12)==11,"custom limit includes first utterance");
