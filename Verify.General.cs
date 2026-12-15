@@ -68,11 +68,48 @@ static partial class Verify
         await stream.WriteAsync(Encoding.ASCII.GetBytes($"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {response.Length}\r\nConnection: close\r\n\r\n"+response),ct);
         Pass((await pending).Text=="ok"&&auth&&path,"loopback compatible HTTP endpoint and bearer header");
     }
+    static async Task VerifyTopicSearch(Model model,IGameModule module,bool compatible)
+    {
+        const string question="帮我查查杭州博物馆的开放时间",keywords="杭州博物馆 开放时间";
+        var prompt=module.Conversation(model,"","","","",question,null,"");
+        var access=ToolAccess.ForTurn(new(),false,false,question,module==GameModules.General,true);
+        int searches=0;
+        string mode=module.Id+(compatible?" compatible":" native");
+        Task<ChatTurn> Send(object request,CancellationToken _)
+        {
+            if(compatible&&request is AgentPrompt)throw new ToolProtocolError();
+            var payload=JsonSerializer.SerializeToElement(request);
+            string rules=payload.Str("instructions");
+            if(searches!=0){
+                bool stillOffered=payload.TryGetProperty("tools",out var tools)&&
+                    tools[0].GetProperty("tools").EnumerateArray().Any(t=>t.Str("name")=="web_search");
+                Pass(payload.GetProperty("input").ToString().Contains("museum-result")&&
+                     !rules.Contains("搜索格式")&&!stillOffered,
+                    mode+" search result returned without offering another search");
+                return Task.FromResult(new ChatTurn("done",1,[]));
+            }
+            Pass(rules.Contains("不限于游戏")&&!rules.Contains("游戏名 版本 关键词")&&!rules.Contains("通用知识或历史问题直接回答"),
+                mode+" allows non-game public topics");
+            if(compatible)return Task.FromResult(new ChatTurn(JsonSerializer.Serialize(new{call="web_search",query=keywords}),1,[]));
+            var spec=payload.GetProperty("tools")[0].GetProperty("tools").EnumerateArray().Single(t=>t.Str("name")=="web_search");
+            Pass(spec.Str("description").Contains("不限于游戏"),mode+" general web tool description");
+            var call=JsonSerializer.SerializeToElement(new{type="function_call",name="web_search",call_id="museum",arguments=JsonSerializer.Serialize(new{query=keywords})});
+            return Task.FromResult(new ChatTurn("",1,[call]));
+        }
+        var reply=await GameAgent.Run(prompt,access,Send,(_,_)=>throw new Exception("unexpected game observation"),default,
+            search:(q,_)=>{
+                if(++searches!=1||q!=keywords)throw new Exception("unexpected query");
+                return Task.FromResult(new GameObservation("museum-result"));
+            });
+        Pass(searches==1&&reply.Text=="done",mode+" non-game search preserves keywords without a game window");
+    }
     static async Task GeneralTests()
     {
         var model=new Model("fixture","local",true);
         var prompt=GameModules.General.Conversation(model,"","","","","look",null,"");
         await TestCompatibleEndpoint(prompt);
+        foreach(var module in new[]{GameModules.General,GameModules.Wow})
+            foreach(bool compatible in new[]{false,true})await VerifyTopicSearch(model,module,compatible);
         var access=ToolAccess.ForTurn(new(),true,false,"look",true,true);
         Pass(!access.State&&access.Lookups==0&&access.Image&&access.Web&&!prompt.instructions.Contains("魔兽"),"general capabilities exclude WoW");
         Pass(!ToolAccess.ForTurn(new(AllowWeb:false),false,false,"search",true,true).Web,"web switch is a hard limit");
@@ -102,6 +139,7 @@ static partial class Verify
         var parsed=KeyClient.Parse(JsonSerializer.SerializeToElement(new{choices=new[]{new{message=new{content="answer"}}},usage=new{total_tokens=42}}));
         Pass(parsed.Answer()==("answer",42),"OpenAI compatible chat result and token count");
         Reject(()=>WebSearch.ParseQuery("""{"query":"test@example.com"}"""),"reject sensitive search terms");
+        Reject(()=>WebSearch.ParseQuery("""{"query":"   "}"""),"reject blank search terms");
         Pass(!WebSearch.Link("file:///invalid")&&!WebSearch.Link("https://127.0.0.1"),"reject non-public web links");
         var sample=new[]{new{title="source",url="https://example.org",content="test",description="test"}};
         Pass(WebSearch.Parse("Tavily",JsonSerializer.Serialize(new{results=sample})).Single().Snippet=="test"&&
@@ -138,7 +176,7 @@ static partial class Verify
     {
         Directory.CreateDirectory("obj");
         using var timeout=new CancellationTokenSource(TimeSpan.FromSeconds(45));
-        var hits=await WebSearch.Find(Connections.Empty,"Minecraft Wiki nether portal",timeout.Token);
+        var hits=await WebSearch.Find(Connections.Empty,"NASA Perseverance Mars rover mission",timeout.Token);
         if(hits.Count==0)throw new InvalidDataException("No Exa results");
         var release=await Releases.Check(timeout.Token);
         File.WriteAllText("obj/web.log",$"Exa: {hits.Count}, {hits[0].Url}\nGitHub: {release?.FileName??"up to date"}");

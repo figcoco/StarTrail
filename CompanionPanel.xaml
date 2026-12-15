@@ -226,7 +226,7 @@
     <CheckBox x:Name="AllowState" Content="{loc:Tr '允许读状态'}" VerticalAlignment="Center" Margin="24,0,0,0" Click="PermissionsChanged" ToolTip="{loc:Tr '你发起对话时，允许星径读取所选游戏的左下角插件数据。'}"/>
     <CheckBox x:Name="AllowDatabase" Content="{loc:Tr '查图鉴'}" VerticalAlignment="Center" Margin="17,0,0,0" Click="PermissionsChanged" ToolTip="{loc:Tr '仅在你提问时，按需把游戏名词、ID、职业、等级或天赋系发往非官方无限图鉴 wuxianwow.com。每轮最多查两次。'}"/>
      </WrapPanel>
-     <TextBlock Style="{StaticResource Small}" TextWrapping="Wrap" Text="{loc:Tr '仅你发起的对话可用。每轮最多一张所选窗口截图、一次网页搜索。搜索服务会收到模型生成的关键词。'}"/>
+     <TextBlock Style="{StaticResource Small}" TextWrapping="Wrap" Text="{loc:Tr '仅你发起的对话可用。游戏攻略和日常话题都能查。每轮最多一张所选窗口截图、一次网页搜索。搜索服务会收到模型生成的关键词。'}"/>
     </StackPanel>
    </Border>
    <Border Style="{StaticResource Panel}" Margin="0,14" Padding="22">

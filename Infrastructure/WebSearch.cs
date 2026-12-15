@@ -6,18 +6,22 @@ record SearchHit(string Title,string Url,string Snippet);
 static class WebSearch
 {
     public const string Tool="web_search";
+    internal const string Policy="""
+        web_search 可查公开资料，不限于游戏。用户明确要求联网时就查；闲聊中遇到时效性强或把握不足的事实也可主动核实。纯陪聊、倾诉或只想听看法时直接聊。
+        按当前话题提炼简短的公开关键词，非游戏话题不要附加游戏名、版本或角色信息。优先官方或权威来源。不得传私密资料、聊天原文、记忆或截图。
+        """;
     public static readonly object Definition=new{type="function",name=Tool,strict=true,
-        description="检索公开网页。只传简短游戏关键词，不传聊天原文、账号、密钥、个人信息或截图。",
+        description="检索各类公开资料，不限于游戏。只传简短关键词，不传聊天原文、账号、密钥、个人信息或截图。",
         parameters=new{type="object",properties=new{query=new{type="string"}},required=new[]{"query"},additionalProperties=false}};
     internal static string ParseQuery(string args)
     {
         try{
             var obj=JsonSerializer.Deserialize<JsonElement>(args);
             string q=obj.Str("query");
-            if(q.Length is >0 and <=96&&obj.EnumerateObject().Count()==1&&!q.Any(char.IsControl)&&
+            if(!string.IsNullOrWhiteSpace(q)&&q.Length<=96&&obj.EnumerateObject().Count()==1&&!q.Any(char.IsControl)&&
                !Regex.IsMatch(q,@"(?i)(https?://|@|sk-|ghp_|bearer |api[_ -]?key|password|密码|密钥|\d{9,})"))return q;
         }catch(JsonException){}
-        throw new Notice(Ui.T("搜索词无效，请只使用简短的游戏关键词。"));
+        throw new Notice(Ui.T("请使用 96 个字符以内的公开关键词，避免网址、账号或密钥。"));
     }
     internal static bool Link(string url)=>url.Length<1200&&Uri.TryCreate(url,UriKind.Absolute,out var uri)&&
         uri.Scheme=="https"&&uri.UserInfo==""&&!uri.IsLoopback&&uri.HostNameType==UriHostNameType.Dns;

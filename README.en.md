@@ -4,14 +4,14 @@
 
 A Windows game companion. **Any game** supports on-demand screenshots of a selected window, web search, voice and text chat, custom personas and separate chat histories. **WoW: Infinite** adds leveling guidance, quest tracking, event banter and a game database for the Chinese 魔兽世界：无限 client. StarTrail offers advice, not game inputs.
 
-## Download v2.3.0 · Windows x64
+## Download v2.3.1 · Windows x64
 
 | Edition | Which one should I use? |
 | --- | --- |
-| **[Download Portable ZIP](https://github.com/figcoco/StarTrail/releases/download/v2.3.0/StarTrail-2.3.0-Portable-win-x64.zip)** (recommended, ~518 MiB) | Best for a first install or a new PC. Includes the .NET runtime, SenseVoice Mandarin dictation as well as local MeloTTS, Kokoro and BGE semantic retrieval |
-| [Download Lite ZIP](https://github.com/figcoco/StarTrail/releases/download/v2.3.0/StarTrail-2.3.0-win-x64.zip) (~17 MiB) | Requires the [.NET 9 Desktop Runtime x64](https://dotnet.microsoft.com/download/dotnet/9.0). Uses Windows Chinese speech components instead of bundled speech models |
+| **[Download Portable ZIP](https://github.com/figcoco/StarTrail/releases/download/v2.3.1/StarTrail-2.3.1-Portable-win-x64.zip)** (recommended, ~515 MiB) | Best for a first install or a new PC. Includes the .NET runtime, SenseVoice Mandarin dictation as well as local MeloTTS, Kokoro and BGE semantic retrieval |
+| [Download Lite ZIP](https://github.com/figcoco/StarTrail/releases/download/v2.3.1/StarTrail-2.3.1-win-x64.zip) (~18 MiB) | Requires the [.NET 9 Desktop Runtime x64](https://dotnet.microsoft.com/download/dotnet/9.0). Uses Windows Chinese speech components instead of bundled speech models |
 
-Both editions include the game add-on. **Extract the entire ZIP**, then launch `StarTrail.exe`. Existing StarTrailState 1.2.1 installations still work. [Release notes and SHA-256 checksums](https://github.com/figcoco/StarTrail/releases/tag/v2.3.0)
+Both editions include the game add-on. **Extract the entire ZIP**, then launch `StarTrail.exe`. Existing StarTrailState 1.2.1 installations still work. [Release notes and SHA-256 checksums](https://github.com/figcoco/StarTrail/releases/tag/v2.3.1)
 
 **Upgrading from 1.x?** Close the old app and extract this release manually into a new folder. Existing settings, sign-ins and memories stay with the same Windows account. From 2.0, go to **Settings → Language & updates** for English or Chinese and startup checks. When GitHub has a newer stable release, choose **Update & restart** to download the same edition, verify its size, SHA-256 and version, and launch from a new sibling folder. The old folder stays in place; point your shortcuts to the new one.
 
@@ -21,7 +21,7 @@ Both editions include the game add-on. **Extract the entire ZIP**, then launch `
 
 1. Open **Settings → Models & accounts** at the bottom left. Sign in with ChatGPT or choose an API provider and enter a base URL, model ID and key. Enable images only for models that accept them. Test the connection, then **Save and use**. Model APIs, search and cloud speech are billed separately from ChatGPT.
 2. Go back to **Any game**. Select the game window manually and use Preview to see the full window, including the lower-left corner. No plug-in or periodic capture is needed. Text chat and web search also work without a selected window.
-3. Type or click Talk. Try “What can you see on my screen?” or “Search for a beginner guide for this version.” **Tools & search** lets you disable either tool and switch from public Exa MCP to Tavily or Brave with your own search key.
+3. Type or click Talk. Both modes can look up game guides and everyday topics without a selected window. Try “Look up the opening hours of the British Museum.” **Tools & search** lets you disable screenshots or web search and switch from public Exa MCP to Tavily or Brave with your own search key.
 4. In **Voice & microphone**, select a mic, test dictation and choose a voice. Mic gain and playback are independently adjustable from **0–300%**. 100% is the original level. Conversation defaults to **6 turns**, counting the initial utterance. Enter **1–999** and press Enter or leave the field, or enable **Unlimited turns**. To keep chatting, enable **Conversation** and **Unlimited turns**, then disable **Stop listening after 7 seconds of silence**. Click **Talk** to start. Silence is handled locally without chat requests. Speak during voice replies to interrupt while turns remain. **All speech except previews** also enables the mic for typed replies, banter and route narration when the game or StarTrail is in front. Speech recognition is optimized for Mandarin.
 
    **Pause timing** defaults to Natural. SenseVoice uses local Mandarin phrase-ending cues to wait about 1.4–3.6 s; Windows dictation waits about 2.4 s. Choose Patient (4 s) for longer pauses or Quick (1.1 s) for short commands. Temporary transcripts stay on the device. Echo filtering compares the microphone with StarTrail’s own audio, not the full system output.

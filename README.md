@@ -4,14 +4,14 @@
 
 在 Windows 上边玩边聊。**通用游戏**模式可以看你选中的窗口、联网查攻略、语音问答，支持自定义人设和多段独立对话；**魔兽世界：无限**模块在此基础上增加升级规划、任务进度、事件陪聊和无限图鉴。星径只提供建议，不操作游戏。
 
-## 下载 v2.3.0 · Windows x64
+## 下载 v2.3.1 · Windows x64
 
 | 选择版本 | 适合谁 |
 | --- | --- |
-| **[下载完整便携版 ZIP](https://github.com/figcoco/StarTrail/releases/download/v2.3.0/StarTrail-2.3.0-Portable-win-x64.zip)**（推荐，约 518 MiB） | 首次使用或换电脑。内置 .NET、SenseVoice、MeloTTS、Kokoro 和本机语义检索模型 |
-| [下载轻量版 ZIP](https://github.com/figcoco/StarTrail/releases/download/v2.3.0/StarTrail-2.3.0-win-x64.zip)（约 17 MiB） | 已安装 [.NET 9 桌面运行时 x64](https://dotnet.microsoft.com/download/dotnet/9.0)。使用 Windows 中文语音组件，不含离线语音模型包 |
+| **[下载完整便携版 ZIP](https://github.com/figcoco/StarTrail/releases/download/v2.3.1/StarTrail-2.3.1-Portable-win-x64.zip)**（推荐，约 515 MiB） | 首次使用或换电脑。内置 .NET、SenseVoice、MeloTTS、Kokoro 和本机语义检索模型 |
+| [下载轻量版 ZIP](https://github.com/figcoco/StarTrail/releases/download/v2.3.1/StarTrail-2.3.1-win-x64.zip)（约 18 MiB） | 已安装 [.NET 9 桌面运行时 x64](https://dotnet.microsoft.com/download/dotnet/9.0)。使用 Windows 中文语音组件，不含离线语音模型包 |
 
-两个版本都包含游戏插件。下载后**完整解压**，打开 `StarTrail.exe`。已有 1.2.1 版状态插件可继续使用。[更新说明与 SHA-256 校验值](https://github.com/figcoco/StarTrail/releases/tag/v2.3.0)
+两个版本都包含游戏插件。下载后**完整解压**，打开 `StarTrail.exe`。已有 1.2.1 版状态插件可继续使用。[更新说明与 SHA-256 校验值](https://github.com/figcoco/StarTrail/releases/tag/v2.3.1)
 
 **从 1.x 升级：** 先关闭旧版，手动下载这次更新，解压到新目录。沿用当前 Windows 用户的设置、账号和记忆。2.0 起可在「设置 → 语言与更新」切换中英文和管理启动检查。发现 GitHub 新稳定版时，点「更新并重启」下载同类型 ZIP，核验大小、SHA-256 和版本，在原目录旁解压启动。旧目录保留，原有快捷方式请改指向新目录。
 
@@ -21,7 +21,7 @@
 
 1. 左下角打开 **设置 → 模型与账号**。可用已有 ChatGPT 连接，或选 API 服务商，填基础地址、模型 ID 和密钥。只为支持图片的模型打开图片输入。先测试，再点「保存并启用」。API、搜索和云语音各自计费，和 ChatGPT 套餐分开。
 2. 点「返回游戏」，选择 **通用游戏**。手动选游戏窗口，点「本地预览」即可检查完整画面，左下角也会保留。通用模式不定时采集，也不要求安装插件。只聊天或查攻略可以不选窗口。
-3. 打字或点「说一句」。试试「看看我现在在哪」或「帮我联网查这个版本的攻略」。**设置 → 工具与搜索** 中可以分别关闭看图、联网搜索，或把默认的 Exa 公共 MCP 换成 Tavily / Brave（各需密钥）。
+3. 打字或点「说一句」。通用和魔兽模式都能查游戏攻略和其他公开资料，例如「帮我查查杭州博物馆的开放时间」，不用选游戏窗口。**设置 → 工具与搜索** 中可以分别关闭看图、联网搜索，或把默认的 Exa 公共 MCP 换成 Tavily / Brave（各需密钥）。
 4. **设置 → 语音与麦克风** 可以选设备、测麦、换声音。麦克风增益和播放音量均可独立调到 **0–300%**，100% 为原始音量。连续对话默认 **6 轮**，第一句算一轮。可输入 **1–999**，按回车或离开输入框保存，或打开 **不限轮数**。想一直聊，打开 **连续对话** 和 **不限轮数**，再关掉 **静音 7 秒后自动停止监听**。点「说一句」开始。安静时只在本机等声音，不为静音请求模型。**说话打断** 默认对还有剩余轮次的语音对话开启。选择「全部朗读」后，当游戏或星径在前台时，文字回复、事件搭话和路线播报也会开麦（不含试听）。
 
    **断句节奏** 默认选「自然」。SenseVoice 根据中文句尾在本机等待约 1.4–3.6 秒，Windows 听写约 2.4 秒。习惯边想边说可选「慢说」（4 秒），短指令可选「快速」（1.1 秒）。中间的听写草稿只留在本机。
